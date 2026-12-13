@@ -78,7 +78,9 @@ and then drives the rest by calling the screen's functions.
 
 ## Android and iOS
 
-Not exported or run on a device yet. The usual Godot steps apply: install the export templates
+A debug APK has been exported from this project (Godot 4.5 templates, arm64 and 32-bit ARM,
+package `com.studio067.rollcall`, debug key); it has not been run on a device yet.
+For your own builds the usual Godot steps apply: install the export templates
 from the editor, add an Android or iOS export preset, set the package name and signing keys,
 and export. `export_presets.cfg` is ignored by git on purpose because it can hold key paths.
 For a store release the simulated purchases and ad chests need real billing and ad plugins.
