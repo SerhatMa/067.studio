@@ -1,95 +1,225 @@
 extends Node
-## Plays a match through the real screen and saves screenshots. Needs a display (or xvfb):
-##   godot --path . --rendering-driver opengl3 res://tests/autoplay.tscn -- /tmp/shots
+## Plays the whole game through the real screens and saves screenshots: every hub tab and sheet,
+## then a Battle match, a Ranked match and an Endless run. Needs a display (or xvfb):
+##   godot --path . --rendering-driver opengl3 res://tests/autoplay.tscn -- /tmp/shots [quick]
+## It uses its own save file, so your progress is untouched.
 
 var out_dir := "user://shots"
 var n := 0
 var main: Control
+var quick := false
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		out_dir = args[0]
+	quick = args.has("quick")
 	DirAccess.make_dir_recursive_absolute(out_dir)
+	Save.file_path = "user://autoplay_save.json"
+	if FileAccess.file_exists(Save.file_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.file_path))
+	Save.load_game()
+	Save.d.sound = false
+	UI.auto = true
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
-	await _wait(0.8)
-	await _shot("home")
-	main._start_match()
-	var rounds := 0
-	while rounds < 10:
-		rounds += 1
-		await _wait(1.6)
-		if rounds == 1:
-			await _shot("draft")
-		while main.picks_left > 0 and main.offer.size() > 0:
-			main._take_card(0)
-			await _wait(1.0)
-		await _wait(1.6)
-		if rounds == 1:
-			await _shot("dice-start")
-		main._roll()
-		await _wait(0.2)
-		main.held[0] = true
-		main._roll()
-		await _wait(0.2)
-		if rounds == 1:
-			await _shot("dice-rolled")
-		var code := "ch"
-		var best := -1
-		var affs := {}
-		for m in main.state.sq.p:
-			affs[Data.heroes[m.id].aff] = m.uid
-		for c in Data.order:
-			var sc := Data.score(c, main.dice)
-			if main.state.used.p.has(c) or (sc <= 0 and c != "ch"):
-				continue
-			var v := Data.bp(c, sc) + (60 if affs.has(c) else 0)
-			if v > best:
-				best = v
-				code = c
-		main._choose_combo(code)
-		await _wait(0.2)
-		if rounds == 1:
-			await _shot("infuse")
-		main._infuse(affs.get(code, main.state.sq.p[0].uid))
-		await _wait(0.5)
-		if rounds <= 2:
-			await _shot("awakening")
-		await _wait(0.9)
-		if rounds == 1:
-			await _shot("ready")
-		main._fight()
-		await _wait(0.9)
-		if rounds <= 2:
-			await _shot("battle-a")
-		await _wait(1.6)
-		if rounds <= 2:
-			await _shot("battle-b")
-		main.speed = 3.0
-		var guard := 0
-		while main._fighting and guard < 600:
-			guard += 1
+	await _wait(0.6)
+	await _hub_tour("fresh")
+	# Battle
+	main.start_mode("battle")
+	await _play_match("battle")
+	await _shot("battle-end")
+	main.close_overlays()
+	main._go_home()
+	await _wait(0.3)
+	# make the account look lived-in, then tour again
+	Save.d.tr = 340
+	Save.d.trpk = 340
+	Save.d.pass.xp = 460
+	Save.d.gems = 400
+	Save.d.gold = 3000
+	for i in 8:
+		Save.open_chest(true)
+	for i in 3:
+		Save.quest_add("play")
+		Save.quest_add("wake")
+	Save.d.wk.pts = 7
+	Save.d.rk.r = 1295
+	Save.d.rk.pk = 1310
+	Save.d.rk.fl = 1210
+	Save.d.rk.w = 14
+	Save.d.rk.l = 9
+	Save.d.rk.n = 23
+	Save.d.heroes.knight.m = 300
+	Save.save_game()
+	await _hub_tour("later")
+	# Ranked
+	main.start_mode("ranked")
+	await _wait(0.2)
+	await _shot("ranked-vs")
+	await _play_match("ranked")
+	await _shot("ranked-end")
+	main.close_overlays()
+	main._go_home()
+	await _wait(0.3)
+	# Endless
+	main.start_mode("endless")
+	await _play_endless()
+	await _shot("endless-end")
+	main.close_overlays()
+	main._go_home()
+	await _wait(0.3)
+	await _shot("home-after")
+	print("autoplay finished: ", n, " screenshots in ", out_dir)
+	print("save after run: trophies ", Save.d.tr, " gold ", Save.d.gold, " rating ", Save.d.rk.r, " endless best ", Save.d.end.best)
+	get_tree().quit()
+
+
+func _hub_tour(tag: String) -> void:
+	var hub: Hub = main.hub
+	for t in ["home", "heroes", "shop", "ranked", "pass"]:
+		hub.show_tab(t)
+		await _wait(0.25)
+		await _shot("%s-tab-%s" % [tag, t])
+	if tag == "later":
+		for t in ["shop", "ranked", "pass"]:
+			hub.show_tab(t)
+			await _wait(0.1)
+			hub._scroll.scroll_vertical = 520
 			await _wait(0.2)
-		await _wait(0.5)
-		if rounds <= 2:
-			await _shot("round-end")
-		await _wait(1.0)
-		if rounds == 1 or main.state.is_over():
-			await _shot("result")
+			await _shot("%s-tab-%s-scrolled" % [tag, t])
+	hub.show_tab("home")
+	for sh in ["_sheet_quests", "_sheet_road", "_sheet_profile", "_sheet_how"]:
+		hub.call(sh)
+		await _wait(0.3)
+		await _shot("%s%s" % [tag, sh.replace("_", "-")])
+		main.close_overlays()
+		await _wait(0.1)
+	hub._sheet_hero("knight")
+	await _wait(0.3)
+	await _shot("%s-sheet-hero" % tag)
+	main.close_overlays()
+	hub._sheet_hero("golem")
+	await _wait(0.3)
+	await _shot("%s-sheet-hero-locked" % tag)
+	main.close_overlays()
+	if tag == "later":
+		await hub._chest(true, "Lucky chest")
+		hub.show_tab("heroes")
+		for id in Save.d.heroes:
+			if Save.can_upgrade(id):
+				Save.upgrade(id)
+				UI.level_up(id, Save.hero_level(id))
+				await _wait(0.4)
+				await _shot("later-level-up")
+				break
+		await _wait(1.6)
+		hub.show_tab("home")
+	await _wait(0.2)
+
+
+func _best_code() -> Array:
+	var code := "ch"
+	var best := -1
+	var affs := {}
+	for m in main.state.sq.p:
+		affs[Data.heroes[m.id].aff] = m.uid
+	for c in Data.order:
+		var sc := Data.score(c, main.dice)
+		if main.state.used.p.has(c) or (sc <= 0 and c != "ch"):
+			continue
+		var v := Data.bp(c, sc) + (60 if affs.has(c) else 0)
+		if v > best:
+			best = v
+			code = c
+	return [code, affs.get(code, main.state.sq.p[0].uid)]
+
+
+## Drafts, rolls and infuses for one round, then starts the fight and waits for it to finish.
+func _play_round(tag: String, shots: bool) -> void:
+	await _wait(1.5)
+	if shots:
+		await _shot(tag + "-draft")
+	var guard := 0
+	while main.picks_left > 0 and main.offer.size() > 0 and guard < 8:
+		guard += 1
+		var pick := 0
+		for i in main.offer.size():
+			if main.offer[i].t == "mend":
+				pick = i
+		main._take_card(pick)
+		await _wait(0.9)
+	await _wait(0.8)
+	if main.state == null or main.state.sq.p.is_empty():
+		return
+	if shots:
+		await _shot(tag + "-dice-start")
+	main._roll()
+	await _wait(0.2)
+	main.held[0] = true
+	main._roll()
+	await _wait(0.2)
+	if shots:
+		await _shot(tag + "-dice-rolled")
+	var pick: Array = _best_code()
+	main._choose_combo(pick[0])
+	await _wait(0.15)
+	if shots:
+		await _shot(tag + "-infuse")
+	main._infuse(pick[1])
+	await _wait(0.5)
+	if shots:
+		await _shot(tag + "-awakening")
+	await _wait(1.6)
+	if shots:
+		await _shot(tag + "-ready")
+	main.speed = 3.0
+	main._fight()
+	await _wait(0.9)
+	if shots:
+		await _shot(tag + "-battle")
+	var limit := 0
+	while main._fighting and limit < 600:
+		limit += 1
+		await _wait(0.1)
+	await _wait(1.8)
+
+
+func _play_match(tag: String) -> void:
+	var rounds := 0
+	while rounds < 12 and main.state != null and not main.state.is_over():
+		rounds += 1
+		await _play_round(tag, rounds == 1 and not (quick and tag != "battle"))
 		if main.state.is_over():
 			break
+		if rounds == 1:
+			await _shot(tag + "-round-result")
 		main._next_round()
-	print("autoplay finished: rounds %d, hearts you %d rival %d, shots %d" % [rounds, main.state.lives.p, main.state.lives.e, n])
-	get_tree().quit()
+	await _wait(1.6)
+
+
+func _play_endless() -> void:
+	var waves := 0
+	while waves < 14 and main.state != null and not main._paid:
+		waves += 1
+		await _play_round("endless", waves == 1 or main.state.end.boss)
+		if main.state.sq.p.is_empty():
+			break
+		if waves <= 2 or main.state.end.boss:
+			await _shot("endless-wave-result")
+		await _wait(1.2)
+		main._next_wave()
+	if not main._paid:
+		main._finish_run()
+	await _wait(0.8)
 
 
 func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec).timeout
 
 
-func _shot(label: String) -> void:
+func _shot(tag: String) -> void:
 	await RenderingServer.frame_post_draw
 	n += 1
-	get_viewport().get_texture().get_image().save_png("%s/%02d-%s.png" % [out_dir, n, label])
+	get_viewport().get_texture().get_image().save_png("%s/%02d-%s.png" % [out_dir, n, tag])

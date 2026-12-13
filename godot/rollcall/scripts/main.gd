@@ -1,39 +1,42 @@
 extends Control
-## The whole game screen: home, match HUD, arena and the action tray.
+## The match screen (HUD, arena, action tray) for Battle, Ranked and Endless, with the hub on top between matches.
 ## The interface is built in code so the project has no hand-edited scene files to keep in sync.
 
-const INK := Color("24121c")
-const GOLD := Color("ffbb2e")
-const IVORY := Color("fff8e6")
-const MUTED := Color("d8d2f7")
 const TRAY_H := 376.0
 const HUD_H := 58.0
 const Die := preload("res://scripts/die.gd")
 const UnitBar := preload("res://scripts/unit_bar.gd")
+const BOT_LV := [1, 1, 2, 3, 3]
 
-var font_title: FontFile
-var font_body: FontFile
-
+var hub: Hub
 var state: MatchState
 var battle: Battle
+var mode := "battle"
 var speed := 1.0
 var _acc := 0.0
 var _fighting := false
+var _run := 0            # goes up whenever a match starts or is left; async steps check it and stop if it changed
+var _plan := {}          # the rival's dice turn for this round
+var _reveal_e := false   # the rival's boost is hidden until their dice have been shown
+var _paid := false
 
 var hud: Control
 var arena: Control
 var backdrop: TextureRect
 var unit_layer: Node2D
-var fx_layer: Node2D
+var fx: Fx
+var float_layer: Node2D
 var banner: Label
+var banner_sub: Label
 var tray: PanelContainer
 var tray_box: VBoxContainer
-var home: Control
 var hearts := {"p": [], "e": []}
+var heart_rows := {}
+var info_labels := {}
+var name_labels := {}
 var round_label: Label
-var name_e: Label
 
-var views := {}          # "side:uid:k" -> {node, bar, tag, home}
+var views := {}          # "side:uid:k" -> {node, bar, unit, home, m}
 var dice: Array = [0, 0, 0, 0, 0]
 var held: Array = [false, false, false, false, false]
 var rolls_left := 0
@@ -41,6 +44,7 @@ var picks_left := 0
 var rival_picks_left := 0
 var offer: Array = []
 var chosen_code := ""
+var _rolling := false
 var bar_p: ProgressBar
 var bar_e: ProgressBar
 var left_p: Label
@@ -48,78 +52,13 @@ var left_e: Label
 
 
 func _ready() -> void:
-	font_title = load("res://fonts/GermaniaOne.woff2")
-	font_body = load("res://fonts/Nunito-ExtraBold.woff2")
-	var th := Theme.new()
-	th.default_font = font_body
-	th.default_font_size = 15
-	theme = th
+	theme = UI.theme
+	UI.host = self
 	_build_layout()
-	_show_home()
+	hub = Hub.new()
+	add_child(hub)
+	hub.play.connect(start_mode)
 	resized.connect(_relayout)
-
-
-# ------------------------------------------------------------------ building blocks
-
-func _box(col: Color, radius := 16, border := 0, border_col := INK) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = col
-	s.set_corner_radius_all(radius)
-	s.set_border_width_all(border)
-	s.border_color = border_col
-	s.set_content_margin_all(8)
-	return s
-
-
-func _label(text: String, size := 15, col := IVORY, title := false) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", col)
-	if title:
-		l.add_theme_font_override("font", font_title)
-		l.add_theme_color_override("font_outline_color", Color("1f1850"))
-		l.add_theme_constant_override("outline_size", 5)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return l
-
-
-func _button(text: String, kind := "gold", size := 22) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_override("font", font_title if kind != "ghost" else font_body)
-	b.add_theme_font_size_override("font_size", size)
-	var top := Color("ffd45a")
-	var edge := Color("4a2408")
-	var ink := Color("3d1c05")
-	if kind == "red":
-		top = Color("ff5a70")
-		edge = Color("4a0814")
-		ink = Color.WHITE
-	elif kind == "ghost":
-		top = Color("6a59cf")
-		edge = Color("28205b")
-		ink = IVORY
-	for st in ["normal", "hover", "pressed", "disabled"]:
-		var s := _box(top, 16, 3, edge)
-		s.border_width_bottom = 3 if st == "pressed" else 7
-		s.content_margin_top = 10
-		s.content_margin_bottom = 10
-		if st == "disabled":
-			s.bg_color = Color("4a3f8c")
-			s.border_color = Color("28205b")
-		b.add_theme_stylebox_override(st, s)
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(c, ink)
-	b.add_theme_color_override("font_disabled_color", Color("8f86c9"))
-	return b
-
-
-func _clear(n: Node) -> void:
-	for c in n.get_children():
-		n.remove_child(c)
-		c.queue_free()
 
 
 func _wait(sec: float) -> void:
@@ -130,87 +69,99 @@ func _wait(sec: float) -> void:
 
 func _build_layout() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color("4b3ea6")
+	bg.color = UI.BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
 	arena = Control.new()
 	arena.clip_contents = true
+	arena.gui_input.connect(_arena_input)
 	add_child(arena)
 	backdrop = TextureRect.new()
 	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	backdrop.stretch_mode = TextureRect.STRETCH_SCALE
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	backdrop.texture = Data.tex("res://art/scenes/glade.png")
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	arena.add_child(backdrop)
 	unit_layer = Node2D.new()
 	unit_layer.y_sort_enabled = true
 	arena.add_child(unit_layer)
-	fx_layer = Node2D.new()
-	arena.add_child(fx_layer)
-	banner = _label("", 52, Color("ffe08a"), true)
+	fx = Fx.new()
+	arena.add_child(fx)
+	float_layer = Node2D.new()
+	arena.add_child(float_layer)
+	var bv := UI.vbox(0)
+	bv.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bv.alignment = BoxContainer.ALIGNMENT_CENTER
+	bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arena.add_child(bv)
+	banner = UI.label("", 50, Color("ffe08a"), true)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	banner.add_theme_constant_override("outline_size", 12)
-	banner.set_anchors_preset(Control.PRESET_FULL_RECT)
-	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bv.add_child(banner)
+	banner_sub = UI.label("", 17, UI.IVORY)
+	banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner_sub.add_theme_color_override("font_outline_color", Color("1f1850"))
+	banner_sub.add_theme_constant_override("outline_size", 6)
+	bv.add_child(banner_sub)
 	banner.modulate.a = 0.0
-	arena.add_child(banner)
+	banner_sub.modulate.a = 0.0
 
-	hud = PanelContainer.new()
-	hud.add_theme_stylebox_override("panel", _box(Color("5546b8"), 0))
+	hud = UI.panel(Color("5546b8"), 0, 0, UI.INK, 8)
 	add_child(hud)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	var row := UI.hbox(8)
 	hud.add_child(row)
-	row.add_child(_hud_side("p", "You"))
-	round_label = _label("Round 1", 22, Color("3d1c05"))
-	round_label.add_theme_font_override("font", font_title)
-	round_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	var pill := PanelContainer.new()
-	pill.add_theme_stylebox_override("panel", _box(GOLD, 12, 3, Color("4a2408")))
+	row.add_child(_hud_side("p"))
+	round_label = UI.line("Round 1", 21, Color("3d1c05"))
+	round_label.add_theme_font_override("font", UI.font_title)
+	var pill := UI.panel(UI.GOLD, 12, 3, Color("4a2408"), 6)
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pill.add_child(round_label)
 	row.add_child(pill)
-	row.add_child(_hud_side("e", "Rival"))
+	row.add_child(_hud_side("e"))
+	var quit := UI.button("Quit", "ghost", 13)
+	quit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	quit.pressed.connect(_ask_leave)
+	row.add_child(quit)
 
 	tray = PanelContainer.new()
-	var ts := _box(Color("5142b2"), 24, 0)
+	var ts := UI.box(UI.PANEL, 24, 0, UI.INK, 14)
 	ts.corner_radius_bottom_left = 0
 	ts.corner_radius_bottom_right = 0
-	ts.set_content_margin_all(14)
 	tray.add_theme_stylebox_override("panel", ts)
 	add_child(tray)
-	tray_box = VBoxContainer.new()
-	tray_box.add_theme_constant_override("separation", 10)
+	tray_box = UI.vbox(10)
 	tray.add_child(tray_box)
-
-	home = Control.new()
-	home.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(home)
+	# keep the tray at its fixed height even if its content asks for more for a frame
+	tray.resized.connect(func():
+		var want := Vector2(size.x, TRAY_H)
+		if tray.size != want:
+			tray.set_deferred("size", want)
+			tray.set_deferred("position", Vector2(0, size.y - TRAY_H)))
 	_relayout()
 
 
-func _hud_side(side: String, who: String) -> Control:
-	var v := VBoxContainer.new()
+func _hud_side(side: String) -> Control:
+	var v := UI.vbox(2)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 2)
-	var n := _label(who, 14)
-	n.autowrap_mode = TextServer.AUTOWRAP_OFF
-	n.clip_text = true
+	var n := UI.fit("", 14)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if side == "p" else HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(n)
-	if side == "e":
-		name_e = n
-	var hb := HBoxContainer.new()
+	name_labels[side] = n
+	var hb := UI.hbox(5)
 	hb.alignment = BoxContainer.ALIGNMENT_BEGIN if side == "p" else BoxContainer.ALIGNMENT_END
-	hb.add_theme_constant_override("separation", 5)
 	for i in 3:
-		var p := Panel.new()
-		p.custom_minimum_size = Vector2(15, 15)
-		hb.add_child(p)
-		hearts[side].append(p)
+		var ic := UI.icon("heart", 17)
+		hb.add_child(ic)
+		hearts[side].append(ic)
 	v.add_child(hb)
+	heart_rows[side] = hb
+	var info := UI.fit("", 12, UI.MUTED)
+	info.horizontal_alignment = n.horizontal_alignment
+	info.visible = false
+	v.add_child(info)
+	info_labels[side] = info
 	return v
 
 
@@ -240,142 +191,298 @@ func _to_px(x: float, y: float) -> Vector2:
 
 
 func _update_hud() -> void:
-	round_label.text = "Showdown" if state.showdown else "Round %d" % max(1, state.round_no)
-	name_e.text = state.names.e
+	name_labels.p.text = state.names.p
+	name_labels.e.text = state.names.e
+	if state.endless:
+		round_label.text = ("Boss wave %d" if state.end.boss else "Wave %d") % max(1, state.round_no)
+		var fallen: int = state.end.fallen.size()
+		info_labels.p.text = "%d in squad%s" % [state.sq.p.size(), ", %d lost" % fallen if fallen > 0 else ""]
+		info_labels.e.text = "%d %s" % [state.sq.e.size(), "foe" if state.sq.e.size() == 1 else "foes"]
+	else:
+		round_label.text = "Showdown" if state.showdown else "Round %d" % max(1, state.round_no)
 	for side in ["p", "e"]:
+		heart_rows[side].visible = not state.endless
+		info_labels[side].visible = state.endless
 		for i in 3:
-			var on: bool = i < state.lives[side]
-			var col := (Color("4aa3ff") if side == "p" else Color("ff5066")) if on else Color("2a2168")
-			hearts[side][i].add_theme_stylebox_override("panel", _box(col, 8, 2, INK))
+			hearts[side][i].modulate = Color.WHITE if i < state.lives[side] else Color(0.15, 0.12, 0.35, 0.9)
 
 
-func _show_banner(text: String, col := Color("ffe08a")) -> void:
+func _show_banner(text: String, sub := "", col := Color("ffe08a")) -> void:
 	banner.text = text
+	banner_sub.text = sub
 	banner.add_theme_color_override("font_color", col)
-	banner.pivot_offset = arena.size / 2.0
+	for l in [banner, banner_sub]:
+		l.modulate.a = 1.0
+		var tw: Tween = l.create_tween()
+		tw.tween_interval(0.95)
+		tw.tween_property(l, "modulate:a", 0.0, 0.3)
+	banner.pivot_offset = banner.size / 2.0
 	banner.scale = Vector2(0.6, 0.6)
-	banner.modulate.a = 1.0
+	var pop := banner.create_tween()
+	pop.tween_property(banner, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _shake(amount := 6.0) -> void:
 	var tw := create_tween()
-	tw.tween_property(banner, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.7)
-	tw.tween_property(banner, "modulate:a", 0.0, 0.3)
+	var base := Vector2(0, HUD_H)
+	for i in 4:
+		tw.tween_property(arena, "position", base + Vector2(randf_range(-amount, amount), randf_range(-amount, amount)), 0.04)
+	tw.tween_property(arena, "position", base, 0.04)
 
 
-# ------------------------------------------------------------------ home
+# ------------------------------------------------------------------ starting and leaving
 
-func _show_home() -> void:
-	_clear(home)
-	home.visible = true
-	var bg := ColorRect.new()
-	bg.color = Color("4b3ea6")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	home.add_child(bg)
-	var v := VBoxContainer.new()
-	v.set_anchors_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 22
-	v.offset_right = -22
-	v.offset_top = 70
-	v.offset_bottom = -40
-	v.add_theme_constant_override("separation", 16)
-	home.add_child(v)
-	var title := _label("Roll Call", 76, IVORY, true)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_constant_override("outline_size", 14)
-	v.add_child(title)
-	var sub := _label("Draft heroes, roll the dice, win the brawl.", 16, MUTED)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
-	# the starting squad on show
-	var stage := Control.new()
-	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stage.custom_minimum_size = Vector2(0, 220)
-	stage.clip_contents = true
-	v.add_child(stage)
-	var pic := TextureRect.new()
-	pic.texture = Data.tex("res://art/scenes/glade.png")
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
-	stage.add_child(pic)
-	var line := Node2D.new()
-	stage.add_child(line)
-	var deck: Array = Data.start_deck
-	stage.resized.connect(func():
-		_clear(line)
-		for i in deck.size():
-			var c := Character.new()
-			line.add_child(c)
-			c.build(deck[i], "p")
-			var s: float = min(stage.size.x / (deck.size() * 62.0), 1.0)
-			c.scale = Vector2(s, s)
-			c.position = Vector2(stage.size.x * (i + 0.5) / deck.size(), stage.size.y * 0.82))
-	var play := _button("Battle", "gold", 36)
-	play.custom_minimum_size = Vector2(0, 76)
-	play.pressed.connect(_start_match)
-	v.add_child(play)
-	var note := _label("Godot port, first milestone: one Battle match against the rival.", 12, MUTED)
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(note)
+func _levels() -> Dictionary:
+	var out := {}
+	for id in Save.d.heroes:
+		out[id] = int(Save.d.heroes[id].l)
+	return out
 
 
-# ------------------------------------------------------------------ match flow
-
-func _start_match() -> void:
-	home.visible = false
+## Starts a match in "battle", "ranked" or "endless".
+func start_mode(md: String) -> void:
+	_run += 1
+	var run := _run
+	mode = md
+	hub.visible = false
+	_fighting = false
+	_paid = false
+	battle = null
 	state = MatchState.new()
-	var pool: Array = Data.hero_ids.duplicate()
+	state.names.p = Save.d.name
+	backdrop.texture = Data.tex("res://art/scenes/%s.png" % Hub.scene_for(md))
+	UI.clear(tray_box)
+	if md == "endless":
+		state.setup_endless(Save.d.heroes.keys(), _levels())
+		_refresh_board()
+		_next_wave()
+		return
+	var ai := Save.arena_idx()
+	var pool: Array
+	var skill := 0.0
+	var rival_name := ""
+	if md == "ranked":
+		Save.roll_season()
+		var rv := Save.make_rival()
+		state.rk = rv
+		skill = clamp((rv.rr - 1000) / 900.0, 0.0, 1.0)
+		pool = Data.start_deck.duplicate()
+		for k in min(4, 1 + int((rv.rr - 1000) / 180)):
+			pool.append_array(Save.m.ARENAS[k].un)
+		state.bot_lv = rv.lv
+		rival_name = rv.n
+	else:
+		skill = ai * 0.2
+		pool = Save.pool()
+		state.bot_lv = BOT_LV[ai]
+		var bots: Array = Save.m.ARENAS[ai].bots
+		rival_name = bots[randi() % bots.size()]
 	pool.shuffle()
-	state.setup(Data.start_deck, pool.slice(0, 6), 0.5, Data.rivals[randi() % Data.rivals.size()])
-	speed = 1.0
+	state.setup(Save.d.deck, pool.slice(0, 6), skill, rival_name)
+	state.mode = md
+	state.levels = _levels()
+	_update_hud()
+	_refresh_board()
+	await _vs_intro()
+	if run != _run:
+		return
 	_next_round()
 
 
-func _next_round() -> void:
+func _vs_intro() -> void:
+	var o := UI.overlay(Color(0.1, 0.07, 0.3, 0.94))
+	var body: VBoxContainer = o.body
+	var ranked := state.rk != null
+	var who := func(nm: String, rating: int, col: Color) -> Control:
+		var p := UI.panel(col, 16, 3, UI.INK, 12)
+		var h := UI.hbox(10)
+		if ranked:
+			h.add_child(UI.badge(rating, 44))
+		var v := UI.vbox(0)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(UI.fit(nm, 26, UI.IVORY, true))
+		if ranked:
+			v.add_child(UI.line("%s  ·  %d" % [Save.rk_info(rating).name, rating], 13))
+		h.add_child(v)
+		p.add_child(h)
+		return p
+	body.add_child(who.call(state.names.e, state.rk.rr if ranked else 0, Color("c0364a")))
+	var vs := UI.label("VS", 64, Color("ffe08a"), true)
+	vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(vs)
+	body.add_child(who.call(state.names.p, Save.d.rk.r, Color("2f6fd0")))
+	var tag := ""
+	if ranked:
+		var gap: int = state.rk.rr - Save.d.rk.r
+		tag = "Underdog match: big bonus if you win" if gap >= 60 else ("Fair fight: bonus rating and gold" if gap >= 0 else "You are favoured: smaller gain")
+		if state.rk.lv > 1:
+			tag += "\nTheir heroes are level %d." % state.rk.lv
+	else:
+		tag = Save.arena().n
+	var tl := UI.label(tag, 15, UI.MUTED)
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(tl)
+	Sfx.play("horn")
+	await _wait(0.5 if UI.auto else (2.0 if ranked else 1.5))
+	UI.close(o.root)
+
+
+func _ask_leave() -> void:
+	if state == null:
+		return
+	var s := UI.sheet("Leave the match?", 0.3)
+	var note := "The run ends here and you keep what you earned." if state.endless else ("Leaving a ranked match counts as a loss." if mode == "ranked" else "You get no rewards for an unfinished match.")
+	s.body.add_child(UI.label(note, 15, UI.MUTED))
+	var row := UI.hbox(8)
+	var stay := UI.button("Keep playing", "gold", 18)
+	stay.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stay.pressed.connect(func(): UI.close(s.root))
+	row.add_child(stay)
+	var go := UI.button("Leave", "ghost", 18)
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	go.pressed.connect(func():
+		UI.close(s.root)
+		_run += 1
+		_fighting = false
+		if state.endless:
+			_finish_run()
+		elif mode == "ranked" and not _paid:
+			state.lives.p = 0
+			_finish_match()
+		else:
+			_go_home())
+	row.add_child(go)
+	s.body.add_child(row)
+
+
+## Removes every sheet and overlay. Used when leaving a screen from code (and by the tests).
+func close_overlays() -> void:
+	for c in get_children():
+		if c is Control and c.z_index >= 20:
+			c.queue_free()
+
+
+func _go_home() -> void:
+	_run += 1
 	_fighting = false
+	UI.clear(unit_layer)
+	UI.clear(float_layer)
+	views.clear()
+	state = null
+	battle = null
+	hub.visible = true
+
+
+# ------------------------------------------------------------------ round flow
+
+func _next_round() -> void:
+	if state.endless:
+		_next_wave()
+		return
+	var run := _run
+	_fighting = false
+	_reveal_e = false
 	state.start_round()
 	_update_hud()
 	_refresh_board()
-	_tray_message("Round %d" % state.round_no if not state.showdown else "Showdown!", "Two picks, every card counts double." if state.showdown else ("Comeback: one extra pick." if state.lost.p else "Recruit your squad."))
-	_show_banner("Showdown!" if state.showdown else "Round %d" % state.round_no)
+	var sub := "Two picks, every card counts double" if state.showdown else ("Comeback: one extra pick" if state.lost.p else "Recruit your squad")
+	_tray_message("Showdown!" if state.showdown else "Round %d" % state.round_no, sub + ".")
+	_show_banner("Showdown!" if state.showdown else "Round %d" % state.round_no, sub)
+	Sfx.play("horn")
 	picks_left = state.picks_for("p")
 	rival_picks_left = state.picks_for("e")
 	await _wait(1.0)
+	if run != _run:
+		return
+	_next_offer([])
+
+
+func _next_wave() -> void:
+	var run := _run
+	_fighting = false
+	_reveal_e = true
+	state.wave_setup()
+	var w := state.round_no
+	_update_hud()
+	_refresh_board()
+	var sub: String = "Fallen heroes stay down. Pick three to start" if w == 1 else str(state.names.e) + (", scorecard refreshed" if w % 5 == 1 else "")
+	_tray_message("Boss wave %d" % w if state.end.boss else "Wave %d" % w, sub + ".")
+	_show_banner("Boss wave %d" % w if state.end.boss else "Wave %d" % w, sub, Color("ffb3bc") if state.end.boss else Color("ffe08a"))
+	Sfx.play("horn")
+	if state.end.boss:
+		_shake(8.0)
+	picks_left = state.wave_picks()
+	rival_picks_left = 0
+	await _wait(1.0)
+	if run != _run:
+		return
 	_next_offer([])
 
 
 func _next_offer(avoid: Array) -> void:
-	if picks_left <= 0:
-		await _rival_catch_up()
-		_start_dice()
-		return
-	offer = state.offer_for("p", avoid)
-	if offer.is_empty():
+	var run := _run
+	if picks_left > 0:
+		offer = state.end_offer(avoid) if state.endless else state.offer_for("p", avoid)
+	if picks_left <= 0 or offer.is_empty():
 		picks_left = 0
 		await _rival_catch_up()
+		if run != _run:
+			return
+		if state.sq.p.is_empty():
+			# nobody left to field: the wave walks through
+			_endless_lost()
+			return
 		_start_dice()
 		return
 	_tray_draft()
 
 
 func _rival_catch_up() -> void:
-	while rival_picks_left > 0:
+	var run := _run
+	while rival_picks_left > 0 and run == _run:
 		rival_picks_left -= 1
 		if state.ai_pick() != null:
 			_refresh_board()
+			Sfx.play("card")
 			await _wait(0.35)
 
 
 func _take_card(i: int) -> void:
-	var o: Dictionary = offer[i]
-	if state.apply_card("p", o.id, o.t) == null:
+	if i < 0 or i >= offer.size() or picks_left <= 0:
 		return
+	var run := _run
+	var o: Dictionary = offer[i]
+	var note := ""
+	if o.t == "mend":
+		state.mend()
+		note = "The squad patches itself up."
+	else:
+		if state.apply_card("p", o.id, o.t) == null:
+			return
+		var nm: String = Data.heroes[o.id].name
+		note = "%s joins the squad." % nm if o.t == "new" else ("%s calls in reinforcements." % nm if o.t == "x2" else "%s levels up." % nm)
 	picks_left -= 1
+	offer = []
+	Sfx.play("pick")
 	if rival_picks_left > 0:
 		rival_picks_left -= 1
 		state.ai_pick()
 	_refresh_board()
-	_tray_message("Recruit a hero", "%s joins the squad." % Data.heroes[o.id].name if o.t == "new" else "%s levels up." % Data.heroes[o.id].name)
+	_update_hud()
+	if o.t == "mend":
+		Sfx.play("heal")
+		for key in views:
+			if key.begins_with("p:"):
+				fx.pillar(views[key].node.position, Color("9dffb0"), 110.0 * views[key].node.scale.y, 36.0)
+	elif o.t == "new":
+		var m = state.find("p", o.id)
+		var v: Dictionary = views.get("p:%d:0" % m.uid, {})
+		if not v.is_empty():
+			fx.ring(v.node.position, Color("fff8e6"), 44.0, 0.35)
+	_tray_message("Recruit a hero", note)
 	await _wait(0.55)
+	if run != _run:
+		return
 	_next_offer([])
 
 
@@ -384,17 +491,34 @@ func _start_dice() -> void:
 	held = [false, false, false, false, false]
 	rolls_left = 3 + (1 if state.has_lou("p") else 0)
 	chosen_code = ""
-	state.ai_plan()
+	_plan = {} if state.endless else state.ai_plan()
 	_tray_dice()
 
 
 func _roll() -> void:
-	if rolls_left <= 0:
+	if rolls_left <= 0 or _rolling:
 		return
+	var run := _run
 	rolls_left -= 1
+	_rolling = true
+	Sfx.play("roll")
+	var final := dice.duplicate()
 	for i in 5:
 		if not held[i] or dice[i] == 0:
-			dice[i] = randi() % 6 + 1
+			final[i] = randi() % 6 + 1
+	if not UI.auto:
+		for frame in 5:
+			for i in 5:
+				if not held[i] or final[i] != dice[i] or dice[i] == 0:
+					dice[i] = randi() % 6 + 1 if (not held[i] or dice[i] == 0) else dice[i]
+			_tray_dice()
+			await _wait(0.06)
+			if run != _run:
+				_rolling = false
+				return
+	dice = final
+	_rolling = false
+	Sfx.play("clack")
 	_tray_dice()
 
 
@@ -404,23 +528,37 @@ func _choose_combo(code: String) -> void:
 
 
 func _infuse(uid: int) -> void:
+	var run := _run
 	state.player_infuse(uid, chosen_code, dice)
-	_refresh_board()
 	var m = state.member("p", uid)
-	var key := "p:%d:0" % uid
-	if views.has(key):
-		views[key].node.play("wake" if Data.heroes[m.id].aff == chosen_code else "cast2")
+	var woke: bool = Data.heroes[m.id].aff == chosen_code
+	if woke:
+		Save.quest_add("wake")
+	_refresh_board()
+	Sfx.play("infuse")
+	for key in views:
+		if key.begins_with("p:%d:" % uid):
+			var n: Node2D = views[key].node
+			n.play("wake" if woke else "cast2")
+			fx.pillar(n.position, UI.CYAN if woke else Color("ffd23f"), 130.0 * n.scale.y, 40.0)
+			if woke:
+				fx.ring(n.position, UI.CYAN, 60.0, 0.5)
+	_tray_message("Infusing", "%s takes the roll%s." % [Data.heroes[m.id].name, " and wakes %s" % Data.heroes[m.id].skill if woke else ""])
 	await _wait(0.9)
+	if run != _run:
+		return
 	_tray_ready()
 
 
 func _fight() -> void:
+	_reveal_e = true
 	battle = Battle.new()
 	battle.setup(state)
 	battle.event.connect(_on_battle_event)
 	_refresh_board(true)
 	battle.start()
-	_show_banner("Fight!", Color("ffb3bc"))
+	_show_banner("Fight!", "", Color("ffb3bc"))
+	Sfx.play("horn")
 	_tray_battle()
 	_acc = 0.0
 	_fighting = true
@@ -442,24 +580,270 @@ func _process(delta: float) -> void:
 
 
 func _after_battle() -> void:
+	var run := _run
 	_update_meters()
 	var w = battle.winner
 	for key in views:
 		var v: Dictionary = views[key]
-		if v.unit.alive and v.unit.side == w:
+		if v.unit != null and v.unit.alive and v.unit.side == w:
 			v.node.play("win", true)
-	_show_banner("Round won!" if w == "p" else ("Round lost" if w == "e" else "Draw!"), Color("ffe08a") if w == "p" else Color("ffb3bc"))
+	if state.endless:
+		if w == "p":
+			_endless_won()
+		else:
+			_endless_lost()
+		return
+	_show_banner("Round won!" if w == "p" else ("Round lost" if w == "e" else "Draw!"), "", Color("ffe08a") if w == "p" else Color("ffb3bc"))
+	Sfx.play("win" if w == "p" else "lose")
+	if w == "p":
+		fx.confetti(40, arena.size)
 	await _wait(0.9)
+	if run != _run:
+		return
 	state.settle(w)
 	_update_hud()
-	_tray_result(w)
+	if state.is_over():
+		await _wait(0.5)
+		if run != _run:
+			return
+		_finish_match()
+	else:
+		_tray_result(w)
+
+
+# ------------------------------------------------------------------ endless results
+
+func _mvp(side: String):
+	var best = null
+	for u in battle.units:
+		if u.side == side and (best == null or u.dealt > best.dealt):
+			best = u
+	return best
+
+
+func _endless_won() -> void:
+	var run := _run
+	var wave := state.round_no
+	var boss: bool = state.end.boss
+	var lost: Array = state.wave_settle(battle.units)
+	var pay := Save.finish_wave(wave, boss)
+	state.end.gold += pay.gold
+	state.end.gems += pay.gems
+	if pay.new_best:
+		state.end.nb = true
+	_update_hud()
+	var names: Array = lost.map(func(id): return Data.heroes[id].name)
+	_show_banner("Boss down!" if boss else "Wave cleared", ", ".join(names) + " fell" if names.size() > 0 else "")
+	Sfx.play("win")
+	fx.confetti(100 if boss else 40, arena.size)
+	var sub := "%s fell and %s out for this run." % [", ".join(names), "are" if names.size() > 1 else "is"] if names.size() > 0 else "Everyone made it. Health carries into the next wave."
+	if boss:
+		sub += " Scorecard refreshed, one more redeal."
+	_tray_head("Wave %d cleared" % wave, sub)
+	var rw := UI.hbox(14)
+	rw.add_child(UI.reward_chip({"t": "gold", "n": pay.gold}, 17))
+	if pay.gems > 0:
+		rw.add_child(UI.reward_chip({"t": "gems", "n": pay.gems}, 17))
+	if boss:
+		rw.add_child(UI.reward_chip({"t": "chest", "big": 1 if wave % 10 == 0 else 0}, 17))
+	tray_box.add_child(rw)
+	if pay.first:
+		tray_box.add_child(UI.label("First time past wave %d." % wave, 14, UI.GOLD))
+	var mvp = _mvp("p")
+	if mvp != null:
+		tray_box.add_child(_mvp_row(mvp, "MVP"))
+	var nx := UI.button("Face the boss" if (wave + 1) % 5 == 0 else "Next wave", "gold", 26)
+	nx.pressed.connect(_next_wave)
+	tray_box.add_child(nx)
+	if boss:
+		await _wait(1.0)
+		if run != _run:
+			return
+		await UI.open_chest(wave % 10 == 0, "Boss chest")
+
+
+func _endless_lost() -> void:
+	state.wave_lost()
+	_update_hud()
+	_show_banner("Overrun", "The horde broke through", Color("ffb3bc"))
+	Sfx.play("lose")
+	var n: int = state.end.cleared
+	_tray_head("Run over", "Your squad held for %d wave%s." % [n, "" if n == 1 else "s"] if n > 0 else "The first wave got through.")
+	var b := UI.button("See results", "gold", 26)
+	b.pressed.connect(_finish_run)
+	tray_box.add_child(b)
+
+
+func _mvp_row(u, title: String) -> Control:
+	var p := UI.panel(UI.DEEP, 12, 0, UI.INK, 8)
+	var h := UI.hbox(10)
+	h.add_child(UI.portrait(u.id, 44))
+	var v := UI.vbox(0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(UI.fit("%s: %s" % [title, u.h.name], 15))
+	v.add_child(UI.fit("%d damage dealt%s" % [u.dealt, ", %s awake" % u.h.skill if u.skill else ""], 12, UI.MUTED))
+	h.add_child(v)
+	p.add_child(h)
+	return p
+
+
+# ------------------------------------------------------------------ end of match
+
+func _end_screen(title: String, good: bool, sub: String, squad: Array, stats: Array) -> VBoxContainer:
+	var o := UI.overlay(Color(0.1, 0.07, 0.3, 0.96))
+	var body: VBoxContainer = o.body
+	var t := UI.label(title, 60, Color("ffe08a") if good else Color("ffb3bc"), true)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_constant_override("outline_size", 12)
+	body.add_child(t)
+	var s := UI.label(sub, 15, UI.MUTED)
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(s)
+	if squad.size() > 0:
+		var row := UI.hbox(6)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		for id in squad.slice(0, 6):
+			row.add_child(UI.portrait(id, 50, not good))
+		body.add_child(row)
+	var sg := UI.hbox(8)
+	for pair in stats:
+		var p := UI.panel(UI.DEEP, 12, 0, UI.INK, 8)
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var v := UI.vbox(0)
+		var n := UI.line(str(pair[0]), 24, UI.IVORY, true)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(n)
+		var l := UI.line(pair[1], 11, UI.MUTED)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+		p.add_child(v)
+		sg.add_child(p)
+	body.add_child(sg)
+	body.set_meta("root", o.root)
+	if good:
+		var conf := Fx.new()
+		o.root.add_child(conf)
+		conf.confetti(120, size)
+	return body
+
+
+func _end_buttons(body: VBoxContainer, again_text: String) -> void:
+	var root: Control = body.get_meta("root")
+	var again := UI.button(again_text, "gold", 28)
+	again.pressed.connect(func():
+		UI.close(root)
+		start_mode(mode))
+	body.add_child(again)
+	var home := UI.button("Home", "ghost", 18)
+	home.pressed.connect(func():
+		UI.close(root)
+		_go_home())
+	body.add_child(home)
+
+
+func _mastery_chips(body: VBoxContainer, mastery: Array) -> void:
+	for x in mastery:
+		var l := UI.label("%s mastery %d: %s" % [Data.heroes[x.id].name, x.l, Save.reward_text(x.r)], 14, Color("d9b3ff"))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		body.add_child(l)
+
+
+func _reward_row(body: VBoxContainer, rewards: Array) -> void:
+	var rw := UI.hbox(16)
+	rw.alignment = BoxContainer.ALIGNMENT_CENTER
+	for r in rewards:
+		rw.add_child(UI.reward_chip(r, 18))
+	body.add_child(rw)
+
+
+func _finish_match() -> void:
+	if _paid:
+		return
+	_paid = true
+	_run += 1
+	var run := _run
+	_fighting = false
+	var win: bool = state.lives.e <= 0 and state.lives.p > 0
+	var ids: Array = state.sq.p.map(func(m): return m.id)
+	var stats := [[state.round_no, "Rounds"], [state.st.won, "Won"], ["+%d%%" % state.st.best if state.st.best > 0 else "-", "Best roll"]]
+	var sub: String = "%s is out of hearts." % state.names.e if win else "You are out of hearts."
+	Sfx.play("win" if win else "lose")
+	var body := _end_screen("Victory!" if win else "Defeat", win, sub, ids, stats)
+	if mode == "ranked":
+		var res := Save.finish_ranked(win, state.rk.rr, ids, state.mb)
+		var card := UI.panel(UI.DEEP, 16, 0, UI.INK, 12)
+		var h := UI.hbox(12)
+		h.add_child(UI.badge(res.to, 64))
+		var v := UI.vbox(2)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var delta := UI.line("%s%d" % ["+" if res.d >= 0 else "", res.d], 34, Color("8dffab") if res.d >= 0 else Color("ffb3bc"), true)
+		v.add_child(delta)
+		v.add_child(UI.line("%s  ·  %d" % [res.i1.name, res.to], 14))
+		v.add_child(UI.bar(Save.rk_pct(res.to) / 100.0, Color(Save.m.LG[res.i1.lg].c), 12))
+		h.add_child(v)
+		card.add_child(h)
+		body.add_child(card)
+		var parts: Array = res.parts.map(func(p): return "%s %s%d" % [p[0], "+" if p[1] > 0 else "", p[1]] if p[1] != 0 else str(p[0]))
+		var pl := UI.label("  ·  ".join(parts), 13, UI.MUTED)
+		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		body.add_child(pl)
+		if res.move != 0:
+			var mv := UI.label("%s %s" % ["Promoted to" if res.move > 0 else "Dropped to", res.i1.name], 20, Color("ffe08a") if res.move > 0 else Color("ffb3bc"), true)
+			mv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			body.add_child(mv)
+		_reward_row(body, [{"t": "gold", "n": res.gold}, {"t": "xp", "n": res.xp}])
+		_mastery_chips(body, res.mastery)
+	else:
+		var out := Save.finish_battle(win, ids, state.mb)
+		var rw := UI.hbox(16)
+		rw.alignment = BoxContainer.ALIGNMENT_CENTER
+		var tr := UI.hbox(4)
+		tr.add_child(UI.icon("tr", 25))
+		tr.add_child(UI.line("%s%d" % ["+" if out.trophies >= 0 else "", out.trophies], 18))
+		rw.add_child(tr)
+		rw.add_child(UI.reward_chip({"t": "gold", "n": out.gold}, 18))
+		rw.add_child(UI.reward_chip({"t": "xp", "n": out.xp}, 18))
+		body.add_child(rw)
+		if out.new_arena != "":
+			var na := UI.label("New arena: %s" % out.new_arena, 22, Color("ffe08a"), true)
+			na.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			body.add_child(na)
+		_mastery_chips(body, out.mastery)
+	_end_buttons(body, "Play again")
+	if win:
+		await _wait(0.4 if UI.auto else 1.3)
+		if run != _run:
+			return
+		await UI.open_chest(false, "Victory chest")
+
+
+func _finish_run() -> void:
+	if _paid:
+		return
+	_paid = true
+	_run += 1
+	_fighting = false
+	var n: int = state.end.cleared
+	var best: bool = state.end.nb and n > 0
+	var fielded: Array = state.end.field.keys()
+	var out := Save.finish_run(n, fielded, state.mb)
+	Sfx.play("win" if best else "lose")
+	var sub := "You cleared %d wave%s before the horde got through." % [n, "" if n == 1 else "s"] if n > 0 else "The horde got through on the first wave."
+	var body := _end_screen("New best!" if best else "Run over", best, sub, fielded, [[n, "Waves"], [Save.d.end.best, "Best"], ["+%d%%" % state.st.best if state.st.best > 0 else "-", "Best roll"]])
+	var rewards := [{"t": "gold", "n": state.end.gold}]
+	if state.end.gems > 0:
+		rewards.append({"t": "gems", "n": state.end.gems})
+	rewards.append({"t": "xp", "n": out.xp})
+	_reward_row(body, rewards)
+	_mastery_chips(body, out.mastery)
+	_end_buttons(body, "New run")
 
 
 # ------------------------------------------------------------------ board
 
 func _refresh_board(in_battle := false) -> void:
-	_clear(unit_layer)
-	_clear(fx_layer)
+	UI.clear(unit_layer)
+	UI.clear(float_layer)
 	views.clear()
 	var lays := {"p": Battle.layout(state.sq.p, "p"), "e": Battle.layout(state.sq.e, "e")}
 	var rows: int = max(lays.p.rows, lays.e.rows)
@@ -469,44 +853,63 @@ func _refresh_board(in_battle := false) -> void:
 	var sc := cs * 1.12 / 112.0
 	if in_battle:
 		for u in battle.units:
-			_add_view(u.side, u.id, u.uid, u.k, u.lv, u.x, u.y, sc, u)
+			_add_view(u.side, state.member(u.side, u.uid), u.k, u.x, u.y, sc, u)
 	else:
 		for side in ["p", "e"]:
 			for s in lays[side].slots:
-				_add_view(side, s.m.id, s.m.uid, s.k, s.m.lv, s.x, s.y, sc, null)
+				_add_view(side, s.m, s.k, s.x, s.y, sc, null)
 
 
-func _add_view(side: String, id: String, uid: int, k: int, lv: int, x: float, y: float, sc: float, unit) -> void:
+func _add_view(side: String, m: Dictionary, k: int, x: float, y: float, sc: float, unit) -> void:
+	var id: String = m.id
 	var c := Character.new()
 	unit_layer.add_child(c)
 	c.build(id, side)
 	c.scale = Vector2(sc, sc)
 	c.position = _to_px(x, y) + Vector2(0, 34.0 * sc)
-	var b = state.boost[side]
-	var boosted: bool = b != null and b.uid == uid
+	var b = state.boost[side] if (side == "p" or _reveal_e) else null
+	var boosted: bool = b != null and b.uid == m.uid
 	c.awake = boosted and b.code == Data.heroes[id].aff if unit == null else unit.skill
 	c.queue_redraw()
 	var bar := UnitBar.new()
 	bar.side = side
-	bar.level = lv
-	bar.show_bar = unit != null
+	bar.level = m.lv
+	bar.show_bar = unit != null or (state.endless and side == "p" and float(m.get("hpf", 1.0)) < 0.999)
 	bar.top = -124.0 * float(Data.rigs[id].scale)
 	c.add_child(bar)
-	var tag: Label = null
-	if c.awake:
-		tag = _label(Data.heroes[id].skill, 15, Color("062b30"))
-		tag.autowrap_mode = TextServer.AUTOWRAP_OFF
-		var pc := PanelContainer.new()
-		var sb := _box(Color("5ff0ff"), 8, 2, INK)
-		sb.set_content_margin_all(3)
-		pc.add_theme_stylebox_override("panel", sb)
+	if c.awake and k == 0:
+		var tag := UI.line(Data.heroes[id].skill, 15, Color("062b30"))
+		var pc := UI.panel(UI.CYAN, 8, 2, UI.INK, 3)
 		pc.add_child(tag)
 		pc.position = Vector2(-40, 18)
 		pc.scale = Vector2(1.0, 1.0) / max(0.5, sc) * 0.72
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.add_child(pc)
-	views["%s:%d:%d" % [side, uid, k]] = {"node": c, "bar": bar, "unit": unit, "home": c.position}
+	views["%s:%d:%d" % [side, m.uid, k]] = {"node": c, "bar": bar, "unit": unit, "home": c.position, "m": m, "side": side}
 	if unit != null:
 		bar.set_values(unit.hp / unit.maxhp, unit.sh / unit.maxhp)
+	elif bar.show_bar:
+		bar.set_values(float(m.get("hpf", 1.0)), 0.0)
+
+
+## Tapping a hero or monster on the field opens its details.
+func _arena_input(ev: InputEvent) -> void:
+	if state == null or _fighting or not (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
+		return
+	var best := {}
+	var best_d := 1e9
+	for key in views:
+		var v: Dictionary = views[key]
+		var n: Node2D = v.node
+		var centre: Vector2 = n.position + Vector2(0, -50.0 * n.scale.y)
+		var dist: float = centre.distance_to(ev.position)
+		if dist < 62.0 * n.scale.y and dist < best_d:
+			best_d = dist
+			best = v
+	if best.is_empty():
+		return
+	Sfx.play("tap")
+	UI.hero_sheet(best.m.id, best.m.star, best.m.lv, state.level_mul(best.side, best.m.id))
 
 
 func _view(u) -> Dictionary:
@@ -518,34 +921,38 @@ func _float(u, text: String, cls: String) -> void:
 	if v.is_empty():
 		return
 	var col := Color.WHITE
-	var size := 20
+	var px := 20
 	match cls:
 		"crit":
 			col = Color("ffd23f")
-			size = 28
+			px = 28
 		"heal":
 			col = Color("8dffab")
 		"sk":
-			col = Color("5ff0ff")
-			size = 18
+			col = UI.CYAN
+			px = 18
 		"sh":
 			col = Color("bfe6ff")
-			size = 16
-	var l := _label(text, size, col, true)
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+			px = 16
+	var l := UI.line(text, px, col, true)
 	l.add_theme_constant_override("outline_size", 6)
-	l.add_theme_color_override("font_outline_color", INK)
-	fx_layer.add_child(l)
+	l.add_theme_color_override("font_outline_color", UI.INK)
+	float_layer.add_child(l)
 	var node: Node2D = v.node
 	l.position = node.position + Vector2(randf_range(-22, 6), -110.0 * node.scale.y)
-	var tw := create_tween()
+	var tw := l.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(l, "position:y", l.position.y - 34.0, 0.7 / speed).set_ease(Tween.EASE_OUT)
 	tw.tween_property(l, "modulate:a", 0.0, 0.7 / speed).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(l.queue_free)
 
 
+func _chest_pos(v: Dictionary) -> Vector2:
+	return v.node.position + Vector2(0, -52.0 * v.node.scale.y)
+
+
 func _on_battle_event(kind: String, a: Array) -> void:
+	var many: bool = battle.units.size() > 16
 	match kind:
 		"attack":
 			var v := _view(a[0])
@@ -562,9 +969,10 @@ func _on_battle_event(kind: String, a: Array) -> void:
 				return
 			var n: Node2D = v.node
 			var to: Vector2 = v.home.lerp(t.home, 0.55)
-			var tw := create_tween()
+			var tw := n.create_tween()
 			tw.tween_property(n, "position", to, 0.13 / speed).set_ease(Tween.EASE_IN)
 			tw.tween_property(n, "position", v.home, 0.2 / speed).set_ease(Tween.EASE_OUT)
+			Sfx.play("swish")
 		"proj":
 			_projectile(a[0], a[1], a[2], a[3])
 		"hit":
@@ -577,13 +985,19 @@ func _on_battle_event(kind: String, a: Array) -> void:
 				return
 			if a[5]:
 				_float(unit, "Blocked", "sh")
+				fx.ring(_chest_pos(t), Color("bfe6ff"), 30.0 * t.node.scale.y, 0.25, 4.0)
 			elif a[3]:
 				_float(unit, "%d!" % a[2], "crit")
-			elif a[2] >= 8 and battle.units.size() <= 16:
-				_float(unit, str(a[2]), "dm")
+				fx.burst(_chest_pos(t), Color("ffd23f"), 10, 190.0, 5.0)
+				fx.ring(_chest_pos(t), Color("ffd23f"), 40.0 * t.node.scale.y, 0.3)
+			else:
+				if a[2] >= 8 and not many:
+					_float(unit, str(a[2]), "dm")
+				fx.burst(_chest_pos(t), Color("fff8e6"), 3 if many else 5, 120.0, 3.5, 0.25)
+			Sfx.play("crit" if a[3] else "hit")
 			var n: Node2D = t.node
 			n.modulate = Color(2.2, 2.2, 2.2)
-			var tw := create_tween()
+			var tw := n.create_tween()
 			tw.tween_property(n, "modulate", _tint(unit), 0.16 / speed)
 		"heal":
 			var t := _view(a[0])
@@ -591,8 +1005,11 @@ func _on_battle_event(kind: String, a: Array) -> void:
 				return
 			var unit: Battle.Unit = a[0]
 			t.bar.set_values(unit.hp / unit.maxhp, unit.sh / unit.maxhp)
-			if not a[2] and a[1] > 0:
-				_float(unit, "+%d" % a[1], "heal")
+			if not a[2]:
+				if a[1] > 0:
+					_float(unit, "+%d" % a[1], "heal")
+				fx.pillar(t.node.position, Color("9dffb0"), 100.0 * t.node.scale.y, 30.0, 0.45)
+				Sfx.play("heal")
 		"die":
 			var t := _view(a[0])
 			if t.is_empty():
@@ -603,12 +1020,18 @@ func _on_battle_event(kind: String, a: Array) -> void:
 			n.queue_redraw()
 			t.bar.show_bar = false
 			t.bar.queue_redraw()
-			var tw := create_tween()
+			fx.burst(_chest_pos(t), Color(a[0].h.color), 8, 150.0, 5.0, 0.45)
+			Sfx.play("die")
+			var tw := n.create_tween()
 			tw.set_parallel(true)
 			tw.tween_property(n, "rotation", deg_to_rad(82.0), 0.4 / speed).set_ease(Tween.EASE_IN)
 			tw.tween_property(n, "modulate", Color(0.6, 0.6, 0.6, 0.4), 0.5 / speed)
 		"float":
 			_float(a[0], a[1], a[2])
+			if a[2] == "sk":
+				var v := _view(a[0])
+				if not v.is_empty():
+					fx.ring(_chest_pos(v), UI.CYAN, 50.0 * v.node.scale.y, 0.4)
 		"status":
 			var t := _view(a[0])
 			if t.is_empty():
@@ -618,12 +1041,25 @@ func _on_battle_event(kind: String, a: Array) -> void:
 			t.node.awake = unit.skill
 			t.node.queue_redraw()
 			t.bar.set_values(unit.hp / unit.maxhp, unit.sh / unit.maxhp)
+			if unit.frozen > 0.0 and not unit.stunned:
+				Sfx.play("ice")
 		"boom":
-			var tw := create_tween()
-			var base := arena.position
-			for i in 4:
-				tw.tween_property(arena, "position", base + Vector2(randf_range(-6, 6), randf_range(-6, 6)), 0.04)
-			tw.tween_property(arena, "position", base, 0.04)
+			var t := _view(a[0])
+			if not t.is_empty():
+				fx.burst(_chest_pos(t), Color("ff7a2c"), 14, 230.0, 6.0, 0.45)
+				fx.ring(_chest_pos(t), Color("ffb347"), (120.0 if a[1] else 70.0) * t.node.scale.y, 0.4, 7.0)
+			Sfx.play("boom")
+			_shake(6.0 if a[1] else 4.0)
+		"shake":
+			_shake(a[0])
+			Sfx.play("thud")
+		"storm":
+			var v := _view(a[0])
+			if not v.is_empty():
+				fx.ring(_chest_pos(v), Color("c77dff"), 150.0 * v.node.scale.y, 0.5, 7.0)
+			Sfx.play("infuse")
+		"overtime":
+			_show_banner("Overtime", "Damage keeps rising", Color("ffb3bc"))
 
 
 func _tint(u: Battle.Unit) -> Color:
@@ -649,13 +1085,20 @@ func _projectile(u, t, kind: String, dur: float) -> void:
 	var p := Panel.new()
 	var r := 13.0 if kind == "bomb" else 9.0
 	p.size = Vector2(r, r)
-	p.add_theme_stylebox_override("panel", _box(Color(cols.get(kind, "ffffff")), int(r), 2, INK))
-	fx_layer.add_child(p)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel", UI.box(Color(cols.get(kind, "ffffff")), int(r), 2, UI.INK, 0))
+	float_layer.add_child(p)
 	var from: Vector2 = a.node.position + Vector2(10, -60.0 * a.node.scale.y)
 	var to: Vector2 = b.node.position + Vector2(0, -50.0 * b.node.scale.y)
 	p.position = from
-	var tw := create_tween()
-	tw.tween_property(p, "position", to, dur / speed)
+	var tw := p.create_tween()
+	if kind == "bomb":
+		# lobbed: rise and fall on the way
+		var mid := (from + to) / 2.0 - Vector2(0, 60)
+		tw.tween_property(p, "position", mid, dur / speed / 2.0).set_ease(Tween.EASE_OUT)
+		tw.tween_property(p, "position", to, dur / speed / 2.0).set_ease(Tween.EASE_IN)
+	else:
+		tw.tween_property(p, "position", to, dur / speed)
 	tw.tween_callback(p.queue_free)
 
 
@@ -677,11 +1120,10 @@ func _update_meters() -> void:
 # ------------------------------------------------------------------ tray screens
 
 func _tray_head(title: String, sub: String) -> void:
-	_clear(tray_box)
-	var t := _label(title, 30, IVORY, true)
-	tray_box.add_child(t)
+	UI.clear(tray_box)
+	tray_box.add_child(UI.line(title, 30, UI.IVORY, true))
 	if sub != "":
-		tray_box.add_child(_label(sub, 14, MUTED))
+		tray_box.add_child(UI.label(sub, 14, UI.MUTED))
 
 
 func _tray_message(title: String, sub: String) -> void:
@@ -690,44 +1132,58 @@ func _tray_message(title: String, sub: String) -> void:
 
 func _tray_draft() -> void:
 	_tray_head("Recruit a hero", "Tap a card. %d pick%s left." % [picks_left, "" if picks_left == 1 else "s"])
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	var row := UI.hbox(8)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tray_box.add_child(row)
 	for i in offer.size():
 		row.add_child(_card(offer[i], i))
 	if state.rerolls > 0:
-		var rr := _button("Deal three new cards (once a match)", "ghost", 14)
+		var rr := UI.button("Deal three new cards (%d left)" % state.rerolls, "ghost", 14)
 		rr.pressed.connect(func():
 			state.rerolls -= 1
+			Sfx.play("card")
 			_next_offer(offer.map(func(o): return o.id)))
 		tray_box.add_child(rr)
 
 
 func _card(o: Dictionary, i: int) -> Control:
-	var h: Dictionary = Data.heroes[o.id]
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size = Vector2(0, 186)
 	for st in ["normal", "hover", "pressed"]:
-		var s := _box(Color("fbe8bf"), 14, 3, Color("261e60"))
+		var s := UI.box(UI.CREAM, 14, 3, Color("261e60"))
 		s.border_width_bottom = 3 if st == "pressed" else 7
 		b.add_theme_stylebox_override(st, s)
 	b.pressed.connect(func(): _take_card(i))
-	var v := VBoxContainer.new()
+	var v := UI.vbox(1)
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.offset_left = 5
 	v.offset_right = -5
 	v.offset_top = 5
 	v.offset_bottom = -9
-	v.add_theme_constant_override("separation", 1)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
-	var art := PanelContainer.new()
-	var ab := _box(Color(h.color).darkened(0.1), 10, 2, Color(0, 0, 0, 0.25))
-	ab.set_content_margin_all(0)
-	art.add_theme_stylebox_override("panel", ab)
+	var text := func(s: String, px: int, col: Color, title := false) -> Label:
+		var l := UI.fit(s, px, col)
+		if title:
+			l.add_theme_font_override("font", UI.font_title)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		return l
+	if o.t == "mend":
+		var art := UI.panel(Color("2f8f5e"), 10, 2, Color(0, 0, 0, 0.25), 14)
+		art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ic := UI.icon("mend", 60)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		art.add_child(ic)
+		v.add_child(art)
+		v.add_child(text.call("Mend", 19, Color("362b6e"), true))
+		v.add_child(text.call("Heal the squad", 11, Color("7a6a9a")))
+		v.add_child(text.call("+%d%% health each" % int(float(Save.m.MEND) * 100.0), 11, Color("0d7a3f")))
+		return b
+	var h: Dictionary = Data.heroes[o.id]
+	var art := UI.panel(Color(h.color).darkened(0.1), 10, 2, Color(0, 0, 0, 0.25), 0)
 	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pic := TextureRect.new()
@@ -738,44 +1194,38 @@ func _card(o: Dictionary, i: int) -> Control:
 	art.add_child(pic)
 	v.add_child(art)
 	var m = state.find("p", o.id)
-	var badge := "New" if o.t == "new" else "Level %d" % min(3, m.lv + (2 if state.showdown else 1))
-	var nm := _label(h.name, 19, Color("362b6e"))
-	nm.add_theme_font_override("font", font_title)
-	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.autowrap_mode = TextServer.AUTOWRAP_OFF
-	nm.clip_text = true
-	v.add_child(nm)
-	var role := _label("%s · %s" % [badge, h.role], 11, Color("7a6a9a"))
-	role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	role.autowrap_mode = TextServer.AUTOWRAP_OFF
-	role.clip_text = true
-	v.add_child(role)
-	var combo := _label("%s: %s" % [Data.combos[h.aff].s, h.skill], 11, Color("0a5560"))
-	combo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	combo.autowrap_mode = TextServer.AUTOWRAP_OFF
-	combo.clip_text = true
-	v.add_child(combo)
+	var badge := "New"
+	if o.t == "lv":
+		badge = "Level %d" % min(3, m.lv + (2 if state.showdown else 1))
+	elif o.t == "x2":
+		badge = "%d copies" % Data.CNT[min(3, m.star + 1)]
+	elif Save.hero_level(o.id) > 1:
+		badge = "New, lv %d" % Save.hero_level(o.id)
+	v.add_child(text.call(h.name, 19, Color("362b6e"), true))
+	v.add_child(text.call("%s · %s" % [badge, h.role], 11, Color("7a6a9a")))
+	v.add_child(text.call("%s: %s" % [Data.combos[h.aff].s, h.skill], 11, Color("0a5560")))
 	return b
 
 
 func _tray_dice() -> void:
 	var rolled: bool = dice[0] != 0
+	var live := rolled and not _rolling
 	_tray_head("Roll the dice" if not rolled else "Build a combo", "Tap dice to hold them, then pick a score." if rolled else "Up to %d rolls. Outlined scores wake a skill." % rolls_left)
-	var row := HBoxContainer.new()
+	var row := UI.hbox(8)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
 	tray_box.add_child(row)
 	for i in 5:
 		var d := Die.new()
 		d.value = dice[i]
 		d.held = held[i]
-		d.enabled = rolled and rolls_left > 0
+		d.enabled = live and rolls_left > 0
 		d.tapped.connect(func():
 			held[i] = not held[i]
-			d.held = held[i])
+			d.held = held[i]
+			Sfx.play("hold"))
 		row.add_child(d)
-	var rb := _button("Roll the dice" if not rolled else ("Roll again (%d left)" % rolls_left if rolls_left > 0 else "No rolls left"), "gold", 22)
-	rb.disabled = rolls_left <= 0
+	var rb := UI.button("Roll the dice" if not rolled else ("Roll again (%d left)" % rolls_left if rolls_left > 0 else "No rolls left"), "gold", 22)
+	rb.disabled = rolls_left <= 0 or _rolling
 	rb.pressed.connect(_roll)
 	tray_box.add_child(rb)
 	var grid := GridContainer.new()
@@ -787,9 +1237,9 @@ func _tray_dice() -> void:
 	for m in state.sq.p:
 		affs[Data.heroes[m.id].aff] = true
 	for code in Data.order:
-		var sc := Data.score(code, dice) if rolled else 0
+		var sc := Data.score(code, dice) if live else 0
 		var spent: bool = state.used.p.has(code)
-		var ok: bool = rolled and not spent and (sc > 0 or code == "ch")
+		var ok: bool = live and not spent and (sc > 0 or code == "ch")
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -798,15 +1248,15 @@ func _tray_dice() -> void:
 		b.add_theme_font_size_override("font_size", 11)
 		b.disabled = not ok
 		var wake: bool = affs.has(code)
-		var s := _box(Color("fbe8bf") if ok else Color("3b2f8a"), 9, 2, Color("5ff0ff") if (wake and not spent) else Color("261e60"))
-		s.set_content_margin_all(2)
+		var s := UI.box(UI.CREAM if ok else UI.WELL, 9, 2, UI.CYAN if (wake and not spent) else Color("261e60"), 2)
 		for st in ["normal", "hover", "pressed", "disabled"]:
 			b.add_theme_stylebox_override(st, s)
-		b.add_theme_color_override("font_color", Color("362b6e"))
-		b.add_theme_color_override("font_hover_color", Color("362b6e"))
-		b.add_theme_color_override("font_pressed_color", Color("362b6e"))
+		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(c, Color("362b6e"))
 		b.add_theme_color_override("font_disabled_color", Color("a99fe0"))
-		b.pressed.connect(func(): _choose_combo(code))
+		b.pressed.connect(func():
+			Sfx.play("tap")
+			_choose_combo(code))
 		grid.add_child(b)
 
 
@@ -821,13 +1271,13 @@ func _tray_infuse() -> void:
 	for m in state.sq.p:
 		var h: Dictionary = Data.heroes[m.id]
 		var wakes: bool = h.aff == chosen_code
-		var b := _button("%s%s" % [h.name, "  wakes %s" % h.skill if wakes else ""], "gold" if wakes else "ghost", 15)
+		var b := UI.button("%s%s" % [h.name, "  wakes %s" % h.skill if wakes else ""], "gold" if wakes else "ghost", 15)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.clip_text = true
 		var uid: int = m.uid
 		b.pressed.connect(func(): _infuse(uid))
 		grid.add_child(b)
-	var back := _button("Back to the scores", "ghost", 14)
+	var back := UI.button("Back to the scores", "ghost", 14)
 	back.pressed.connect(_tray_dice)
 	tray_box.add_child(back)
 
@@ -842,47 +1292,120 @@ func _boost_line(side: String) -> String:
 	return txt
 
 
+func _mini_dice(values: Array, held_mask: Array) -> HBoxContainer:
+	var row := UI.hbox(4)
+	for i in 5:
+		var d := Die.new()
+		d.custom_minimum_size = Vector2(28, 28)
+		d.enabled = false
+		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		d.value = values[i]
+		d.held = held_mask[i]
+		row.add_child(d)
+	return row
+
+
+func _side_box(side: String) -> VBoxContainer:
+	var pc := UI.panel(UI.DEEP, 12, 2, UI.BLUE if side == "p" else UI.RED, 8)
+	var v := UI.vbox(4)
+	pc.add_child(v)
+	tray_box.add_child(pc)
+	return v
+
+
 func _tray_ready() -> void:
+	var run := _run
 	_tray_head("Squads set", "")
-	for side in ["p", "e"]:
-		var pc := PanelContainer.new()
-		pc.add_theme_stylebox_override("panel", _box(Color("2a2168"), 12, 2, Color("4aa3ff") if side == "p" else Color("ff5066")))
-		var d: Array = state.boost[side].dice
-		pc.add_child(_label("%s  [%s]\n%s" % [state.names[side], " ".join(d.map(func(x): return str(x))), _boost_line(side)], 14))
-		tray_box.add_child(pc)
-	var go := _button("Fight!", "red", 30)
+	var none := [false, false, false, false, false]
+	var pv := _side_box("p")
+	var ph := UI.hbox(8)
+	ph.add_child(_mini_dice(state.boost.p.dice, none))
+	ph.add_child(UI.grow(UI.fit(state.names.p, 14)))
+	pv.add_child(ph)
+	pv.add_child(UI.label(_boost_line("p"), 13, UI.MUTED))
+	var go := UI.button("Fight!", "red", 30)
+	if state.endless:
+		# the horde does not roll: show who is coming instead
+		var ev := _side_box("e")
+		ev.add_child(UI.fit("%s  ·  tap a monster on the field to see what it does" % state.names.e, 13))
+		var counts := {}
+		for m in state.sq.e:
+			counts[m.id] = int(counts.get(m.id, 0)) + 1
+		var horde := UI.hbox(8)
+		for id in counts:
+			var one := UI.hbox(2)
+			one.add_child(UI.portrait(id, 30))
+			one.add_child(UI.line("×%d" % counts[id], 14))
+			horde.add_child(one)
+		ev.add_child(horde)
+		go.pressed.connect(_fight)
+		tray_box.add_child(go)
+		return
+	# the rival's dice turn, shown one roll at a time
+	var ev2 := _side_box("e")
+	var eh := UI.hbox(8)
+	var steps: Array = _plan.steps
+	var mini := _mini_dice(steps[0].dice, none)
+	eh.add_child(mini)
+	var who := UI.grow(UI.fit("%s is rolling" % state.names.e, 14))
+	eh.add_child(who)
+	ev2.add_child(eh)
+	var line := UI.label("", 13, UI.MUTED)
+	ev2.add_child(line)
 	go.pressed.connect(_fight)
 	tray_box.add_child(go)
+	Sfx.play("roll")
+	for si in range(1, steps.size()):
+		await _wait(0.12 if UI.auto else 0.45)
+		if run != _run or not is_instance_valid(mini):
+			return
+		for i in 5:
+			mini.get_child(i).held = steps[si].held[i]
+		await _wait(0.1 if UI.auto else 0.4)
+		if run != _run or not is_instance_valid(mini):
+			return
+		Sfx.play("roll")
+		for i in 5:
+			mini.get_child(i).value = steps[si].dice[i]
+	await _wait(0.1 if UI.auto else 0.4)
+	if run != _run or not is_instance_valid(mini) or _fighting:
+		return
+	for i in 5:
+		mini.get_child(i).held = false
+	who.text = state.names.e
+	line.text = _boost_line("e")
+	_reveal_e = true
+	_refresh_board()
+	var b = state.boost.e
+	var m = state.member("e", b.uid)
+	var woke: bool = Data.heroes[m.id].aff == b.code
+	Sfx.play("infuse")
+	for key in views:
+		if key.begins_with("e:%d:" % b.uid):
+			var n: Node2D = views[key].node
+			n.play("wake" if woke else "cast2")
+			fx.pillar(n.position, UI.CYAN if woke else Color("ffd23f"), 130.0 * n.scale.y, 40.0)
 
 
 func _tray_battle() -> void:
-	_clear(tray_box)
-	var top := HBoxContainer.new()
-	var t := _label("Brawl!", 30, IVORY, true)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(t)
-	var sb := _button("%dx speed" % int(speed), "ghost", 15)
+	UI.clear(tray_box)
+	var top := UI.hbox(8)
+	top.add_child(UI.grow(UI.line("Brawl!", 30, UI.IVORY, true)))
+	var sb := UI.button("%dx speed" % int(speed), "ghost", 15)
 	sb.pressed.connect(func():
 		speed = 2.0 if speed == 1.0 else (3.0 if speed == 2.0 else 1.0)
 		sb.text = "%dx speed" % int(speed))
 	top.add_child(sb)
 	tray_box.add_child(top)
-	tray_box.add_child(_label("The squads fight on their own.", 14, MUTED))
+	tray_box.add_child(UI.label("The squads fight on their own.", 14, UI.MUTED))
 	for side in ["p", "e"]:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		var who := _label("You" if side == "p" else "Rival", 15, Color("9fd2ff") if side == "p" else Color("ffa3ae"))
-		who.custom_minimum_size = Vector2(54, 0)
+		var row := UI.hbox(8)
+		var who := UI.fit(state.names[side], 15, Color("9fd2ff") if side == "p" else Color("ffa3ae"))
+		who.custom_minimum_size = Vector2(84, 0)
 		row.add_child(who)
-		var pb := ProgressBar.new()
-		pb.show_percentage = false
-		pb.custom_minimum_size = Vector2(0, 22)
-		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pb.add_theme_stylebox_override("background", _box(Color("1f1850"), 11, 2, Color("1a1440")))
-		pb.add_theme_stylebox_override("fill", _box(Color("3d8ff0") if side == "p" else Color("f04a62"), 11))
-		pb.value = 100
+		var pb := UI.bar(1.0, Color("3d8ff0") if side == "p" else Color("f04a62"), 22)
 		row.add_child(pb)
-		var left := _label("", 16, Color.WHITE)
+		var left := UI.line("", 16, Color.WHITE)
 		left.custom_minimum_size = Vector2(58, 0)
 		left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(left)
@@ -897,35 +1420,16 @@ func _tray_battle() -> void:
 
 
 func _tray_result(w) -> void:
-	var over := state.is_over()
-	var title := "Victory" if w == "p" else ("Defeat" if w == "e" else "Draw")
+	var title := "Round won" if w == "p" else ("Round lost" if w == "e" else "Draw")
 	var sub := "No hearts lost."
-	if over:
-		sub = "%s is out of hearts." % state.names.e if state.lives.e <= 0 else "You are out of hearts."
-	elif w == "p":
-		sub = "%s gets an extra pick next round." % state.names.e
+	if w == "p":
+		sub = "%s loses a heart and gets an extra pick next round." % state.names.e
 	elif w == "e":
-		sub = "You get an extra pick next round."
+		sub = "You lose a heart and get an extra pick next round."
 	_tray_head(title, sub)
-	var mvp = null
-	for u in battle.units:
-		if u.side == ("e" if w == "e" else "p") and (mvp == null or u.dealt > mvp.dealt):
-			mvp = u
+	var mvp = _mvp("e" if w == "e" else "p")
 	if mvp != null:
-		tray_box.add_child(_label("%s: %s, %d damage dealt" % ["Your MVP" if mvp.side == "p" else "%s's MVP" % state.names.e, mvp.h.name, mvp.dealt], 14, MUTED))
-	if over:
-		var won: bool = state.lives.e <= 0
-		tray_box.add_child(_label("You won the match!" if won else "%s won this match." % state.names.e, 22, Color("ffe08a") if won else Color("ffb3bc"), true))
-		var again := _button("Play again", "gold", 26)
-		again.pressed.connect(_start_match)
-		tray_box.add_child(again)
-		var back := _button("Back to home", "ghost", 15)
-		back.pressed.connect(func():
-			_clear(unit_layer)
-			state = null
-			_show_home())
-		tray_box.add_child(back)
-	else:
-		var nx := _button("Next round", "gold", 26)
-		nx.pressed.connect(_next_round)
-		tray_box.add_child(nx)
+		tray_box.add_child(_mvp_row(mvp, "Your MVP" if mvp.side == "p" else "%s's MVP" % state.names.e))
+	var nx := UI.button("Showdown!" if (state.lives.p == 1 and state.lives.e == 1) else "Next round", "gold", 26)
+	nx.pressed.connect(_next_round)
+	tray_box.add_child(nx)

@@ -16,6 +16,15 @@ var ai_skill := 0.5
 var rerolls := 1
 var wakes := 0
 var boost_hist := {}
+var mode := "battle"                  # "battle", "ranked" or "endless"
+var bot_lv := 1                       # collection level of the rival's heroes
+var levels := {}                      # your collection level per hero id
+var rk = null                         # ranked rival: {n, rr, lv}
+var endless := false
+var end := {}                         # endless run: fallen, field, mul, gold, gems, cleared, boss, th, nb
+var owned: Array = []                 # endless drafts from every hero you own
+var mb := {}                          # mastery bonus earned by waking skills, per hero id
+var st := {"won": 0, "best": 0, "wakes": 0}
 var _uid := 1
 
 
@@ -24,6 +33,13 @@ func setup(player_deck: Array, rival_deck: Array, skill: float, rival_name: Stri
 	decks.e = rival_deck.duplicate()
 	ai_skill = skill
 	names.e = rival_name
+
+
+## Power from collection levels: +10% a level. Endless monsters use the wave's strength instead.
+func level_mul(side: String, id: String) -> float:
+	if endless and side == "e":
+		return float(end.mul)
+	return 1.0 + 0.1 * ((int(levels.get(id, 1)) if side == "p" else bot_lv) - 1)
 
 
 func base_picks() -> int:
@@ -108,11 +124,17 @@ func apply_card(side: String, id: String, t: String):
 		m.lv = min(3, m.lv + reps)
 	else:
 		m.star = min(3, m.star + reps)
+	if endless and side == "p":
+		if t == "new":
+			end.field[id] = true
+		else:
+			m["hpf"] = min(1.0, float(m.get("hpf", 1.0)) + 0.2)
 	return {"m": m, "from": from}
 
 
 func settle(winner) -> void:
 	if winner == "p":
+		st.won += 1
 		lives.e -= 1
 		lost = {"p": false, "e": true}
 	elif winner == "e":
@@ -385,6 +407,144 @@ func player_infuse(uid: int, code: String, dice: Array) -> void:
 	if code != "ch":
 		used.p[code] = true
 	boost.p = {"uid": uid, "code": code, "score": sc, "dice": dice.duplicate()}
+	st.best = max(st.best, Data.bp(code, sc))
 	var m = member("p", uid)
 	if m != null and Data.heroes[m.id].aff == code:
 		wakes += 1
+		st.wakes += 1
+		mb[m.id] = int(mb.get(m.id, 0)) + 2
+
+
+# ---------------------------------------------------------------- endless
+
+func setup_endless(owned_ids: Array, hero_levels: Dictionary) -> void:
+	endless = true
+	mode = "endless"
+	owned = owned_ids.duplicate()
+	levels = hero_levels
+	names.e = "The Horde"
+	bot_lv = 1
+	end = {"fallen": [], "field": {}, "mul": 1.0, "gold": 0, "gems": 0, "cleared": 0, "boss": false, "th": null, "nb": false}
+
+
+func wave_budget(w: int) -> float:
+	return float(Save.m.EC.b0) + float(Save.m.EC.b1) * w
+
+
+func wave_strength(w: int) -> float:
+	return (1.0 + float(Save.m.EC.m1) * (w - 1)) * pow(float(Save.m.EC.m2), max(0, w - 10))
+
+
+func gen_wave(w: int) -> void:
+	var boss := w % 5 == 0
+	var squad := []
+	var add := func(id: String):
+		squad.append({"id": id, "star": 1, "lv": 1, "uid": _uid})
+		_uid += 1
+	var bud := wave_budget(w)
+	var th: Dictionary
+	if boss:
+		var b := "ogre" if (w / 5) % 2 == 1 else "lich"
+		add.call(b)
+		bud -= float(Data.heroes[b].cost) * 0.6
+		th = {"n": "Gorm the Ogre", "u": ["orc", "gob", "gob", "sapper", "shaman"]} if b == "ogre" else {"n": "The Lich", "u": ["skel", "skel", "bowman", "slime"]}
+	else:
+		var ok: Array = Save.m.ETH.filter(func(t): return int(t.w) <= w and (end.th == null or t.n != end.th.n))
+		th = ok[randi() % ok.size()]
+		end.th = th
+		var mel: Array = th.u.filter(func(id): return Data.heroes[id].range == "melee")
+		var first: String = mel[randi() % mel.size()]
+		add.call(first)
+		bud -= float(Data.heroes[first].cost)
+	for g in 60:
+		if squad.size() >= int(Save.m.EC.cap):
+			break
+		var shamans := squad.filter(func(m): return m.id == "shaman").size()
+		var c: Array = th.u.filter(func(id): return float(Data.heroes[id].cost) <= bud + 0.25 and (id != "shaman" or shamans < 2))
+		if c.is_empty():
+			break
+		var id: String = c[randi() % c.size()]
+		add.call(id)
+		bud -= float(Data.heroes[id].cost)
+	end.mul = wave_strength(w) * (1.0 + max(0.0, bud) * 0.06)
+	end.boss = boss
+	sq.e = squad
+	names.e = th.n
+
+
+func wave_setup() -> void:
+	round_no += 1
+	showdown = false
+	boost = {"p": null, "e": null}
+	if round_no > 1 and round_no % 5 == 1:
+		used.p = {}
+		rerolls += 1
+	gen_wave(round_no)
+
+
+func wave_picks() -> int:
+	return 3 if round_no == 1 else 1
+
+
+## Cards for an Endless pick: any owned hero still standing, or a Mend when the squad is hurt.
+func end_offer(avoid: Array = []) -> Array:
+	var squad: Array = sq.p
+	var full := squad.size() >= Data.CAP
+	var c := []
+	for id in owned:
+		if not Data.heroes.has(id) or Data.heroes[id].has("mon") or end.fallen.has(id):
+			continue
+		var m = find("p", id)
+		if m == null:
+			if not full:
+				c.append({"id": id, "t": "new"})
+		elif m.lv < 3:
+			c.append({"id": id, "t": "lv"})
+		elif m.star < 3:
+			c.append({"id": id, "t": "x2"})
+	c.shuffle()
+	if avoid.size() > 0:
+		var fresh := c.filter(func(o): return not avoid.has(o.id))
+		c = fresh if fresh.size() >= min(3, c.size()) else fresh + c.filter(func(o): return avoid.has(o.id))
+	var out := c.slice(0, 3)
+	if round_no > 1 and squad.any(func(m): return float(m.get("hpf", 1.0)) < 0.9):
+		var card := {"id": "_mend", "t": "mend"}
+		if out.size() < 3:
+			out.append(card)
+		else:
+			out[2] = card
+	return out
+
+
+func mend() -> void:
+	for m in sq.p:
+		m["hpf"] = min(1.0, float(m.get("hpf", 1.0)) + float(Save.m.MEND))
+
+
+## After a won wave: carry health over and remove the fallen. Returns the ids that fell.
+func wave_settle(units: Array) -> Array:
+	var lost_ids := []
+	end.cleared = round_no
+	st.won += 1
+	var keep := []
+	for m in sq.p:
+		var hp := 0.0
+		var mx := 0.0
+		for u in units:
+			if u.side == "p" and u.uid == m.uid:
+				hp += max(0.0, u.hp)
+				mx += u.maxhp
+		if hp <= 0.0 or mx <= 0.0:
+			lost_ids.append(m.id)
+			end.fallen.append(m.id)
+		else:
+			m["hpf"] = hp / mx
+			keep.append(m)
+	sq.p = keep
+	return lost_ids
+
+
+func wave_lost() -> void:
+	for m in sq.p:
+		end.fallen.append(m.id)
+	sq.p = []

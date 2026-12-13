@@ -44,6 +44,7 @@ class Unit:
 	var overclock := 0
 	var rites := false    # Sexton has spent Last Rites
 	var stunned := false
+	var casts := 0        # the Lich counts spells towards a bone storm
 
 
 var units: Array = []
@@ -95,7 +96,7 @@ func setup(state: MatchState) -> void:
 		for s in lay.slots:
 			var m: Dictionary = s.m
 			var h: Dictionary = Data.heroes[m.id]
-			var sm: float = Data.PM[m.star] * Data.LM[m.lv]
+			var sm: float = Data.PM[m.star] * Data.LM[m.lv] * state.level_mul(side, m.id)
 			var is_b: bool = b != null and b.uid == m.uid
 			var mul := 1.0 + Data.bp(b.code, b.score) / 100.0 if is_b else 1.0
 			var u := Unit.new()
@@ -110,7 +111,7 @@ func setup(state: MatchState) -> void:
 			u.y = s.y
 			u.row = s.row
 			u.maxhp = int(round(h.hp * sm * mul))
-			u.hp = u.maxhp
+			u.hp = max(1.0, round(u.maxhp * float(m.get("hpf", 1.0)))) if (state.endless and side == "p") else float(u.maxhp)
 			u.atk = h.atk * sm * mul
 			u.spd = h.spd
 			u.cd = 0.25 + rng.randf() * 0.6
@@ -265,7 +266,75 @@ func _shoot(u: Unit, t: Unit, kind: String, cb: Callable) -> void:
 	_later(dur, cb)
 
 
+## Monsters use simple traits from their data instead of hero skills.
+func _act_mon(u: Unit) -> void:
+	var h: Dictionary = u.h
+	if h.has("heal"):
+		var hurt := allies(u).filter(func(a): return a != u and a.hp < a.maxhp * 0.85)
+		if hurt.size() > 0:
+			hurt.sort_custom(func(a, b): return a.hp / a.maxhp < b.hp / b.maxhp)
+			var first: Unit = hurt[0]
+			_shoot(u, first, "heal", func(): heal(first, u.atk * 2.6, false))
+			return
+	var t = _front_target(u)
+	for v in foes(u):
+		if v.taunt > 0.0:
+			t = v
+			break
+	if t == null:
+		return
+	var tgt: Unit = t
+	var dmg: float = u.atk
+	var crit := false
+	if h.has("crit") and rng.randf() < float(h.crit):
+		dmg *= 2.0
+		crit = true
+	if h.range == "melee":
+		event.emit("attack", [u])
+		event.emit("lunge", [u, tgt])
+		_later(0.15, func():
+			hit(u, tgt, dmg, crit, false)
+			if h.has("cleave"):
+				event.emit("shake", [7.0])
+				for v in foes(u):
+					if v != tgt and v.row == tgt.row and abs(v.x - tgt.x) < 34.0:
+						hit(u, v, dmg * float(h.cleave), false, false)
+			if h.has("slow") and tgt.alive:
+				tgt.slow = 2.0
+				event.emit("status", [tgt])
+			if h.has("stun") and tgt.alive and rng.randf() < float(h.stun):
+				tgt.frozen = 0.9
+				tgt.stunned = true
+				event.emit("status", [tgt])
+				event.emit("float", [tgt, "Stunned", "sk"]))
+		return
+	if h.has("storm"):
+		u.casts += 1
+		if u.casts % 3 == 0:
+			event.emit("float", [u, "Bone storm", "sk"])
+			event.emit("anim", [u, "cast2"])
+			event.emit("storm", [u])
+			for v in foes(u):
+				var other: Unit = v
+				event.emit("proj", [u, other, "dark", 0.3])
+				_later(0.3, func():
+					var d := hit(u, other, dmg * 0.55, false, false)
+					if d > 0:
+						heal(u, d * 0.6, true))
+			return
+	_shoot(u, tgt, str(h.get("pj", "arrow")), func():
+		hit(u, tgt, dmg, crit, false)
+		if h.has("splash"):
+			event.emit("boom", [tgt, false])
+			for v in foes(u):
+				if v != tgt:
+					hit(u, v, dmg * float(h.splash), false, false))
+
+
 func _act(u: Unit) -> void:
+	if u.h.has("mon"):
+		_act_mon(u)
+		return
 	if u.id == "cleric":
 		var hurt := allies(u).filter(func(a): return a.hp < a.maxhp)
 		if hurt.size() > 0:
