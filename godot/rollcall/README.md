@@ -54,6 +54,7 @@ scripts/
   hub.gd             everything between matches
   fx.gd              particle effects
   die.gd, unit_bar.gd  small custom controls
+  tray_parts.gd      scorecard icons, round hero heads and roll pips for the dice tray
 data/game.json       heroes, monsters, combos, animations and rig pivots, exported from the web build
 data/meta.json       arenas, quests, pass, ranked and Endless tables, exported from the web build
 art/chars/<id>/      body parts per character, plus full.png for cards
@@ -71,6 +72,7 @@ godot --headless --path . res://tests/sim.tscn          # 40 simulated matches +
 godot --headless --path . res://tests/save_test.tscn    # economy, ranked and season rules
 godot --headless --path . res://tests/modes_test.tscn   # Endless waves and collection levels
 godot --path . res://tests/autoplay.tscn -- /tmp/shots  # taps through the hub, then plays all three modes
+godot --path . res://tests/tray_shots.tscn -- /tmp/tray  # the dice tray in each state, with four and six heroes
 ```
 
 The autoplay uses its own save file, sends real pointer events for a first pass over the buttons,

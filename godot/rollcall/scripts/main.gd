@@ -6,6 +6,7 @@ const TRAY_H := 376.0
 const HUD_H := 58.0
 const Die := preload("res://scripts/die.gd")
 const UnitBar := preload("res://scripts/unit_bar.gd")
+const Parts := preload("res://scripts/tray_parts.gd")
 const BOT_LV := [1, 1, 2, 3, 3]
 
 var hub: Hub
@@ -45,6 +46,9 @@ var rival_picks_left := 0
 var offer: Array = []
 var chosen_code := ""
 var _rolling := false
+var _picking := false      # a score is chosen and the player is picking the hero to infuse
+var _hero_cards := {}      # uid -> card button while picking
+var _back_btn: Button
 var bar_p: ProgressBar
 var bar_e: ProgressBar
 var left_p: Label
@@ -561,10 +565,14 @@ func _roll() -> void:
 
 func _choose_combo(code: String) -> void:
 	chosen_code = code
+	_picking = true
 	_tray_infuse()
 
 
 func _infuse(uid: int) -> void:
+	if not _picking:
+		return
+	_picking = false
 	var run := _run
 	state.player_infuse(uid, chosen_code, dice)
 	var m = state.member("p", uid)
@@ -580,7 +588,22 @@ func _infuse(uid: int) -> void:
 			fx.pillar(n.position, UI.CYAN if woke else Color("ffd23f"), 130.0 * n.scale.y, 40.0)
 			if woke:
 				fx.ring(n.position, UI.CYAN, 60.0, 0.5)
-	_tray_message("Infusing", "%s takes the roll%s." % [Data.heroes[m.id].name, " and wakes %s" % Data.heroes[m.id].skill if woke else ""])
+	# keep the cards up: the picked hero lifts, the others fade, the line above says what happened
+	for k in _hero_cards:
+		var c: Button = _hero_cards[k]
+		if is_instance_valid(c):
+			c.disabled = true
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if k == uid:
+				c.position.y -= 3
+			else:
+				c.modulate = Color(1, 1, 1, 0.35)
+	if is_instance_valid(_back_btn):
+		_back_btn.text = "Infusing…"
+		_back_btn.disabled = true
+	var hl := tray_box.get_child(0) if tray_box.get_child_count() > 0 else null
+	if hl is RichTextLabel:
+		hl.text = "%s: [b][color=#5ff0ff]+%d%% power[/color][/b]%s" % [Data.heroes[m.id].name, Data.bp(chosen_code, Data.score(chosen_code, dice)), (", [b][color=#5ff0ff]%s[/color][/b] awake" % Data.heroes[m.id].skill) if woke else ""]
 	await _wait(0.9)
 	if run != _run:
 		return
@@ -948,6 +971,9 @@ func _arena_input(ev: InputEvent) -> void:
 	if best.is_empty():
 		return
 	Sfx.play("tap")
+	if _picking and best.side == "p":
+		_infuse(best.m.uid)
+		return
 	UI.hero_sheet(best.m.id, best.m.star, best.m.lv, state.level_mul(best.side, best.m.id))
 
 
@@ -1248,79 +1274,367 @@ func _card(o: Dictionary, i: int) -> Control:
 	return b
 
 
+## The hint line at the top of the dice tray. Text in [b]...[/b] shows in cyan.
+func _tray_hint(text: String) -> void:
+	UI.clear(tray_box)
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.scroll_active = false
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("normal_font", UI.font_body)
+	l.add_theme_font_override("bold_font", UI.font_black)
+	l.add_theme_font_size_override("normal_font_size", 15)
+	l.add_theme_font_size_override("bold_font_size", 15)
+	l.add_theme_color_override("default_color", UI.IVORY)
+	l.text = text.replace("[b]", "[b][color=#5ff0ff]").replace("[/b]", "[/color][/b]")
+	tray_box.add_child(l)
+
+
+## Hint, scorecard, dice, roll button: the scorecard sits next to the heroes it feeds and the
+## dice and roll button sit under the thumb.
 func _tray_dice() -> void:
+	_picking = false
 	var rolled: bool = dice[0] != 0
 	var live := rolled and not _rolling
-	_tray_head("Roll the dice" if not rolled else "Build a combo", "Tap dice to hold them, then pick a score." if rolled else "Up to %d rolls. Outlined scores wake a skill." % rolls_left)
+	var owners := {}
+	for m in state.sq.p:
+		var a: String = Data.heroes[m.id].aff
+		if not owners.has(a):
+			owners[a] = []
+		owners[a].append(m.id)
+	var can_wake := false
+	for code in owners:
+		if not state.used.p.has(code) and Data.score(code, dice) > 0:
+			can_wake = true
+	var hint := "Roll up to %d times to build a score." % rolls_left
+	if rolled:
+		if rolls_left <= 0:
+			hint = "Out of rolls. Lock a score."
+		elif can_wake:
+			hint = "[b]Glowing scores[/b] wake a hero skill."
+		else:
+			hint = "Tap dice to hold them, then roll again."
+	_tray_hint(hint)
+	var card := _slot()
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 5)
+	grid.add_theme_constant_override("v_separation", 12)
+	card.add_child(grid)
+	for code in Data.order:
+		if code == "ch":
+			continue
+		grid.add_child(_combo_cell(code, live, owners.get(code, [])))
+	card.add_child(_combo_cell("ch", live, owners.get("ch", [])))
+	_dice_row(live and rolls_left > 0)
+	var label := "Roll the dice" if not rolled else ("Roll again" if rolls_left > 0 else "Lock a score above")
+	# the button keeps its words (tests and screen readers find it by them) but draws them itself,
+	# next to the rolls-left pips
+	var rb := UI.button(label, "gold", 22)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+		rb.add_theme_color_override(c, Color(0, 0, 0, 0))
+	rb.custom_minimum_size = Vector2(0, 56)
+	rb.disabled = rolls_left <= 0 or _rolling
+	rb.pressed.connect(_roll)
+	var inner := UI.hbox(10)
+	inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	inner.set_anchors_preset(Control.PRESET_FULL_RECT)
+	inner.offset_bottom = -4
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rb.add_child(inner)
+	var t := UI.line(label, 26, Color("3d1c05") if rolls_left > 0 else Color("9a91d6"), true)
+	t.remove_theme_constant_override("outline_size")
+	inner.add_child(t)
+	if rolls_left > 0:
+		inner.add_child(Parts.Pips.new(rolls_max(), rolls_left))
+	tray_box.add_child(rb)
+
+
+func rolls_max() -> int:
+	return 3 + (1 if state.has_lou("p") else 0)
+
+
+## The fixed-height box the scorecard and the hero cards take turns in, so the tray never jumps.
+func _slot() -> VBoxContainer:
+	var v := UI.vbox(8)
+	v.custom_minimum_size = Vector2(0, 168)
+	v.add_theme_constant_override("separation", 10)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_top", 6)
+	pad.add_child(v)
+	tray_box.add_child(pad)
+	return v
+
+
+func _dice_row(enabled: bool, faded := false) -> void:
 	var row := UI.hbox(8)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	tray_box.add_child(row)
 	for i in 5:
 		var d := Die.new()
 		d.value = dice[i]
-		d.held = held[i]
-		d.enabled = live and rolls_left > 0
+		d.held = held[i] and not faded
+		d.enabled = enabled
+		if faded:
+			d.modulate = Color(0.82, 0.8, 0.9)
 		d.tapped.connect(func():
 			held[i] = not held[i]
 			d.held = held[i]
 			Sfx.play("hold"))
 		row.add_child(d)
-	var rb := UI.button("Roll the dice" if not rolled else ("Roll again (%d left)" % rolls_left if rolls_left > 0 else "No rolls left"), "gold", 22)
-	rb.disabled = rolls_left <= 0 or _rolling
-	rb.pressed.connect(_roll)
-	tray_box.add_child(rb)
-	var grid := GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 5)
-	grid.add_theme_constant_override("v_separation", 5)
-	tray_box.add_child(grid)
-	var affs := {}
-	for m in state.sq.p:
-		affs[Data.heroes[m.id].aff] = true
-	for code in Data.order:
-		var sc := Data.score(code, dice) if live else 0
-		var spent: bool = state.used.p.has(code)
-		var ok: bool = live and not spent and (sc > 0 or code == "ch")
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 38)
-		b.text = "%s\n%s" % [Data.combos[code].s, ("+%d%%" % Data.bp(code, sc)) if ok else ("used" if spent else "-")]
-		b.add_theme_font_size_override("font_size", 11)
-		b.disabled = not ok
-		var wake: bool = affs.has(code)
-		var s := UI.box(UI.CREAM if ok else UI.WELL, 9, 2, UI.CYAN if (wake and not spent) else Color("261e60"), 2)
-		for st in ["normal", "hover", "pressed", "disabled"]:
-			b.add_theme_stylebox_override(st, s)
-		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
-			b.add_theme_color_override(c, Color("362b6e"))
-		b.add_theme_color_override("font_disabled_color", Color("a99fe0"))
-		b.pressed.connect(func():
-			Sfx.play("tap")
-			_choose_combo(code))
-		grid.add_child(b)
 
 
+## One scorecard cell: icon over value, every cell the same shape. Heroes who wake on it sit on
+## its top edge.
+func _combo_cell(code: String, live: bool, ids: Array) -> Control:
+	var sc := Data.score(code, dice) if live else 0
+	var spent: bool = state.used.p.has(code)
+	var ok: bool = live and not spent and (sc > 0 or code == "ch")
+	var wake: bool = ok and not ids.is_empty()
+	var wide := code == "ch"
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(0, 38 if wide else 50)
+	var bg := Color("28205b")
+	if ok:
+		bg = Color("c9f5fa") if wake else Color("f6dfac")
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var s := UI.box(bg, 11, 0, Color("463795"), 0)
+		if ok:
+			s.set_border_width_all(2)
+			s.border_width_bottom = 2 if st == "pressed" else 4
+		b.add_theme_stylebox_override(st, s)
+	b.disabled = not ok
+	if spent:
+		b.modulate = Color(1, 1, 1, 0.5)
+	b.pressed.connect(func():
+		Sfx.play("tap")
+		_choose_combo(code))
+	var ink := Color("0b6470") if wake else (Color("a3470d") if ok else Color(1, 1, 1, 0.25))
+	var val: Control
+	if spent:
+		val = Parts.Check.new(Color("b9a9ee"), 13)
+	else:
+		var vl := UI.line(("+%d%%" % Data.bp(code, sc)) if ok else "–", 15 if wide else 13, ink)
+		vl.add_theme_font_override("font", UI.font_black)
+		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		val = vl
+	var ic := Parts.ComboIcon.new(code, 20 if wide else 22)
+	ic.set_dim(not ok)
+	if wide:
+		var row := UI.hbox(8)
+		row.set_anchors_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 14
+		row.offset_right = -14
+		row.offset_bottom = -2
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(ic)
+		var name := UI.line("Chance", 15, Color("49399a") if ok else Color("b9a9ee"))
+		name.add_theme_font_override("font", UI.font_black)
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name)
+		row.add_child(val)
+		b.add_child(row)
+	else:
+		var col := UI.vbox(0)
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.set_anchors_preset(Control.PRESET_FULL_RECT)
+		col.offset_top = 5
+		col.offset_bottom = -1
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(ic)
+		col.add_child(val)
+		b.add_child(col)
+	if wake:
+		var glow := Panel.new()
+		var gs := UI.box(Color(0, 0, 0, 0), 13, 2, UI.CYAN, 0)
+		gs.shadow_color = Color(0.37, 0.94, 1.0, 0.45)
+		gs.shadow_size = 6
+		glow.add_theme_stylebox_override("panel", gs)
+		glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+		glow.offset_left = -2
+		glow.offset_top = -2
+		glow.offset_right = 2
+		glow.offset_bottom = 2
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		glow.show_behind_parent = true
+		b.add_child(glow)
+		var tw := glow.create_tween().set_loops()
+		tw.tween_property(glow, "modulate:a", 0.45, 0.6).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(glow, "modulate:a", 1.0, 0.6).set_trans(Tween.TRANS_SINE)
+	for i in ids.size():
+		var d := Parts.HeadDisc.new(ids[i], 19, Color("3a2e89"), 2.0)
+		d.position = Vector2(3 + i * 11, -11)
+		d.set_grey(spent)
+		d.z_index = 1
+		b.add_child(d)
+	return b
+
+
+## Step two: the scorecard turns into the squad. The boost is the same for every hero, so the
+## line above says it once; each card shows what differs.
 func _tray_infuse() -> void:
 	var sc := Data.score(chosen_code, dice)
-	_tray_head("Infuse a hero", "%s gives +%d%% power. Pick who gets it." % [Data.combos[chosen_code].n, Data.bp(chosen_code, sc)])
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	tray_box.add_child(grid)
-	for m in state.sq.p:
-		var h: Dictionary = Data.heroes[m.id]
-		var wakes: bool = h.aff == chosen_code
-		var b := UI.button("%s%s" % [h.name, "  wakes %s" % h.skill if wakes else ""], "gold" if wakes else "ghost", 15)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.clip_text = true
-		var uid: int = m.uid
-		b.pressed.connect(func(): _infuse(uid))
-		grid.add_child(b)
-	var back := UI.button("Back to the scores", "ghost", 14)
+	var pc := Data.bp(chosen_code, sc)
+	_tray_hint("%s: tap a hero for [b]+%d%% power[/b]%s" % [Data.combos[chosen_code].n, pc, ". Wakes no skill." if chosen_code == "ch" else ""])
+	var slot := _slot()
+	_hero_cards = {}
+	var squad: Array = state.sq.p.duplicate()
+	squad.sort_custom(func(a, b): return (Data.heroes[a.id].range == "melee") and not (Data.heroes[b.id].range == "melee"))
+	var many := squad.size() > 4
+	var rows: Array = []
+	if many:
+		rows = [squad.slice(0, 3), squad.slice(3)]
+	else:
+		rows = [squad]
+	slot.add_theme_constant_override("separation", 8)
+	for r in rows:
+		var row := UI.hbox(6)
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		if not many:
+			row.alignment = BoxContainer.ALIGNMENT_CENTER
+		slot.add_child(row)
+		for m in r:
+			row.add_child(_hero_card(m, pc, many))
+		if many:
+			for i in 3 - r.size():
+				var gap := Control.new()
+				gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				gap.size_flags_stretch_ratio = 1.0
+				row.add_child(gap)
+	_dice_row(false, true)
+	var back := UI.button("Change score", "ghost", 17)
+	_back_btn = back
+	back.custom_minimum_size = Vector2(0, 56)
 	back.pressed.connect(_tray_dice)
 	tray_box.add_child(back)
+
+
+func _hero_card(m: Dictionary, pc: int, wide: bool) -> Control:
+	var h: Dictionary = Data.heroes[m.id]
+	var wakes: bool = h.aff == chosen_code
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if not wide:
+		b.custom_minimum_size = Vector2(0, 0)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var s := UI.box(Color("c9f5fa") if wakes else Color("f6dfac"), 13, 2, Color("463795"), 0)
+		s.border_width_bottom = 2 if st == "pressed" else 5
+		b.add_theme_stylebox_override(st, s)
+	var uid: int = m.uid
+	b.pressed.connect(func(): _infuse(uid))
+	_hero_cards[uid] = b
+	if wakes:
+		var glow := Panel.new()
+		var gs := UI.box(Color(0, 0, 0, 0), 15, 2, UI.CYAN, 0)
+		gs.shadow_color = Color(0.37, 0.94, 1.0, 0.45)
+		gs.shadow_size = 7
+		glow.add_theme_stylebox_override("panel", gs)
+		glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+		glow.offset_left = -2
+		glow.offset_top = -2
+		glow.offset_right = 2
+		glow.offset_bottom = 2
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		glow.show_behind_parent = true
+		b.add_child(glow)
+		var tw := glow.create_tween().set_loops()
+		tw.tween_property(glow, "modulate:a", 0.45, 0.6).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(glow, "modulate:a", 1.0, 0.6).set_trans(Tween.TRANS_SINE)
+	var name_col := Color("49399a")
+	var disc := Control.new()
+	var dpx := 44.0 if wide else 60.0
+	disc.custom_minimum_size = Vector2(dpx, dpx)
+	disc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	disc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	disc.add_child(Parts.HeadDisc.new(m.id, dpx, Color(0, 0, 0, 0.2), 2.0))
+	if Data.CNT[m.star] > 1:
+		var x := UI.panel(Color("49399a"), 6, 2, Color("f6dfac"), 2)
+		x.position = Vector2(-6, -3)
+		var xl := UI.line("×%d" % Data.CNT[m.star], 11, UI.IVORY)
+		xl.add_theme_font_override("font", UI.font_black)
+		x.add_child(xl)
+		disc.add_child(x)
+	if int(m.lv) > 1:
+		var stars := UI.line("★".repeat(int(m.lv)), 12, Color("ffd84a"))
+		stars.add_theme_color_override("font_outline_color", UI.INK)
+		stars.add_theme_constant_override("outline_size", 5)
+		stars.position = Vector2(dpx / 2.0 - 6.0 * int(m.lv), dpx - 12)
+		disc.add_child(stars)
+	var name := UI.label(h.name, 12, name_col)
+	name.add_theme_font_override("font", UI.font_black)
+	name.add_theme_constant_override("line_spacing", -3)
+	var hp: Control = null
+	if state.endless:
+		hp = UI.bar(float(m.get("hpf", 1.0)), Color("58d68d"), 7)
+		hp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var skill: Control = null
+	if wakes:
+		var sk := UI.hbox(3)
+		sk.alignment = BoxContainer.ALIGNMENT_CENTER
+		sk.add_child(Parts.Sparkle.new(Color("0b6470"), 11))
+		var sl := UI.line(h.skill, 11.5 if not wide else 11, Color("0b6470"))
+		sl.add_theme_font_override("font", UI.font_black)
+		sk.add_child(sl)
+		skill = sk
+	var body: Container
+	if wide:
+		var v := UI.vbox(3)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		var top := UI.hbox(8)
+		top.add_child(disc)
+		var info := UI.vbox(5)
+		info.alignment = BoxContainer.ALIGNMENT_CENTER
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name.max_lines_visible = 2
+		info.add_child(name)
+		if hp != null:
+			info.add_child(hp)
+		top.add_child(info)
+		v.add_child(top)
+		if skill != null:
+			v.add_child(skill)
+		body = v
+	else:
+		var v := UI.vbox(5)
+		v.alignment = BoxContainer.ALIGNMENT_BEGIN
+		var tp := Control.new()
+		tp.custom_minimum_size = Vector2(0, 4)
+		v.add_child(tp)
+		v.add_child(disc)
+		name.autowrap_mode = TextServer.AUTOWRAP_OFF
+		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name.clip_text = true
+		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v.add_child(name)
+		if hp != null:
+			var hb := MarginContainer.new()
+			hb.add_theme_constant_override("margin_left", 8)
+			hb.add_theme_constant_override("margin_right", 8)
+			hb.add_child(hp)
+			v.add_child(hb)
+		var pl := UI.line("+%d%%" % pc, 18, Color("0b6470") if wakes else Color("a3470d"))
+		pl.add_theme_font_override("font", UI.font_black)
+		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(pl)
+		if skill != null:
+			v.add_child(skill)
+		body = v
+	body.set_anchors_preset(Control.PRESET_FULL_RECT)
+	body.offset_left = 6
+	body.offset_right = -6
+	body.offset_top = 4
+	body.offset_bottom = -7
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(body)
+	return b
 
 
 func _boost_line(side: String) -> String:
