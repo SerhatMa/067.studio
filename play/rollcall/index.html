@@ -865,6 +865,14 @@ body{background:#1f1850}
 @media(prefers-reduced-motion:reduce){#scn .amb{display:none}#scn .fog,.lv{animation:none}}
 #arena[data-sc] .floor{z-index:0}
 .stage .felt .pr{scale:1.2;transform-origin:50% 100%;opacity:.9}
+
+/* ---- rig: forearms ---- */
+.fa,.wr{transform-box:view-box}
+.spr:not(.por) .arm.f .fa{animation:i-faf 1.7s ease-in-out infinite;animation-delay:calc(var(--dl,0s) - .5s)}
+.spr:not(.por) .arm.b .fa{animation:i-fab 1.7s ease-in-out infinite;animation-delay:calc(var(--dl,0s) - .5s)}
+@keyframes i-faf{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(3deg)}}
+@keyframes i-fab{0%,100%{transform:rotate(2deg)}50%{transform:rotate(-3deg)}}
+.sad .spr .fa{animation:none!important}
 </style></head><body>
 <div id="app">
 <div id="splash" aria-label="Loading Roll Call"><div class="sp-in"><div class="bigdice" id="bigdice"></div><div class="logo disp">Roll <span>Call</span></div><div class="sp-bar"><i></i></div><div class="sp-t">Shuffling the deck…</div></div></div>
@@ -1119,7 +1127,7 @@ cleric(h){return{w:15,robe:1,
 berserker(h){const sk=h.skin;return{w:20,s:1.1,
  bk:sp('M26 60 Q50 50 74 60 Q78 70 72 76 Q50 66 28 76 Q22 70 26 60Z','#8a6a4a'),
  torso:sp('M30 62 Q50 54 70 62 L69 90 Q50 97 31 90Z',sk)+dk('M60 58.5 Q66 60 70 62 L69 90 Q62 93.5 58 94.5Z',.2)+st('M42 70 Q46 73 50 70 Q54 73 58 70',INK,1.8,{opacity:.5})+st('M34 62 L64 90',INK,6)+st('M34 62 L64 90','#6b3324',3.2)+sp('M31 82 Q50 88 69 82 L69 90 Q50 97 31 90Z','#6b3324')+sc(50,88.5,3.6,'#f2b84b')+sp('M24 58 Q30 52 40 56 Q42 64 36 68 Q28 68 24 58Z','#a88a66')+sp('M76 58 Q70 52 60 56 Q58 64 64 68 Q72 68 76 58Z','#a88a66'),
- head:face(sk)+sp('M28 22 Q12 20 8 2 Q20 12 32 14Z','#f6eddc')+sp('M72 22 Q88 20 92 2 Q80 12 68 14Z','#f6eddc')+sp('M27 34 Q27 15 50 15 Q73 15 73 34 Q62 28 50 28 Q38 28 27 34Z','#7a7f8c')+lt('M31 28 Q32 19 44 17 Q36 21 34.5 29Z',.5)+sp('M46 15 h8 v15 h-8Z','#9aa0ad')+eyes('dot','#24121c',41,9.5)+st('M35 35 L46 38.5 M65 35 L54 38.5',INK,3.2)+sp('M39 50 Q50 46 61 50 Q50 54 39 50Z','#3a2414')+`<path d="M40 51 L42.5 43 L45.5 50.5Z M60 51 L57.5 43 L54.5 50.5Z" fill="#fff" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`,
+ head:face(sk)+sp('M27 31 Q9 27 6 1 Q21 13 39 17Z','#f6eddc')+sp('M73 31 Q91 27 94 1 Q79 13 61 17Z','#f6eddc')+st('M13 16 Q18 17 21 13 M17 23 Q23 23 27 18',INK,1.6,{opacity:.4})+st('M87 16 Q82 17 79 13 M83 23 Q77 23 73 18',INK,1.6,{opacity:.4})+lt('M9 6 Q12 14 18 20 Q14 14 12 9Z',.6)+sp('M27 34 Q27 15 50 15 Q73 15 73 34 Q62 28 50 28 Q38 28 27 34Z','#7a7f8c')+lt('M31 28 Q32 19 44 17 Q36 21 34.5 29Z',.5)+sp('M46 15 h8 v15 h-8Z','#9aa0ad')+sc(33,26,1.5,'#c9ced8',{'stroke-width':1.2})+sc(67,26,1.5,'#c9ced8',{'stroke-width':1.2})+st('M27 33 Q38 27.5 50 27.5 Q62 27.5 73 33','#4a4f5c',1.6,{opacity:.7})+eyes('dot','#24121c',41,9.5)+st('M35 35 L46 38.5 M65 35 L54 38.5',INK,3.2)+sp('M39 50 Q50 46 61 50 Q50 54 39 50Z','#3a2414')+`<path d="M40 51 L42.5 43 L45.5 50.5Z M60 51 L57.5 43 L54.5 50.5Z" fill="#fff" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`,
  armF:{hand:[84,78],item:at(84,78,16,IT.axe()),col:sk},armB:{hand:[16,82],item:'',col:sk},leg:'#6b3324',boot:'#3a2414'}},
 frost(h){return{w:15,robe:1,
  hb:sp('M27 40 Q20 70 28 82 Q36 70 36 56 L64 56 Q64 70 72 82 Q80 70 73 40Z','#eef4ff'),
@@ -1179,12 +1187,39 @@ gambler(h){return{w:15,
  armF:{hand:[78,74],item:at(78,72,0,IT.coin())},armB:{hand:[24,82],item:''},leg:'#2a1830',boot:'#1d1420'}}
 };
 
+/* small finishing details layered over each hero's base art: t = on the torso, h = on the head */
+const DT=(()=>{const dot=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`,ln=(d,col,w=1.4,o=1)=>`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${o}"/>`,G='#f2b84b';
+return{
+ knight:{t:ln('M36 84.5 Q50 88.5 64 84.5','#3a2a5a',3.2)+sc(50,87,2.6,G,{'stroke-width':1.6})+ln('M40 66 l3 2 M58 74 l3 -2',INK,1.2,.35),h:dot(31.5,33,1.1,'#5f6878')+dot(68.5,33,1.1,'#5f6878')+ln('M60 20 l4 3 M63 18.5 l2 1.5',INK,1.1,.35)},
+ archer:{t:sp('M55 80 h8 v8 q-4 2 -8 0Z','#8a5a2b',{'stroke-width':1.8})+dot(59,84,1.1,G)+ln('M38 72 q3 2 6 0',INK,1.2,.3),h:sp('M64 20 q7 -3 9 3 q-6 3 -9 -3Z','#8ddc66',{'stroke-width':1.6})},
+ bomber:{t:sp('M56 81 h7.500 v7 q-3.700 2 -7.500 0Z','#8a5a2b',{'stroke-width':1.8}).replace(/\.(\d)00/g,'.$1')+dot(59.7,85,1.1,G),h:`<ellipse cx="63" cy="47" rx="3.4" ry="1.7" fill="#24121c" opacity=".22"/><ellipse cx="37" cy="50" rx="2.4" ry="1.2" fill="#24121c" opacity=".18"/>`},
+ assassin:{t:ln('M41 86 v5 M46 87 v5 M54 87 v5 M59 86 v5','#dfe6f5',1.8)+ln('M41 86 v5 M46 87 v5 M54 87 v5 M59 86 v5',INK,.6,.5)+dot(50,70,1.4,'#b58cff')},
+ cleric:{t:ln('M37 97 Q50 101 63 97',G,1.6)+dot(42,93,1,G)+dot(58,93,1,G)+dot(50,66,1.6,G)},
+ berserker:{t:`<path d="M38 64 l2 5 l2 -4.6 M45 66 l2 5 l2 -4.4 M52 66.4 l2 4.8 l2 -5 M59 64.8 l1.6 4.6 l2 -5" fill="#fff8e6" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`+ln('M40 76 l7 5 M42 80 l3 -3',INK,1.3,.4),h:ln('M62 40 l5 6 M63.5 44.5 l3 -2.5','#a8442c',1.5,.8)},
+ frost:{t:`<g fill="none" stroke="#dff4ff" stroke-width="1.2" stroke-linecap="round" opacity=".9"><path d="M39 92 v6 M36 95 h6 M37 93 l4 4 M41 93 l-4 4"/><path d="M61 92 v6 M58 95 h6 M59 93 l4 4 M63 93 l-4 4"/></g>`+dot(50,64.5,1.8,'#8fe9ff'),h:sp('M26.5 46 l2.2 5 l-2.2 4 l-2.2 -4Z','#8fe9ff',{'stroke-width':1.4})+sp('M73.5 46 l2.2 5 l-2.2 4 l-2.2 -4Z','#8fe9ff',{'stroke-width':1.4})},
+ hexer:{t:ln('M43 63 Q50 70 57 63','#cfc8f5',1.2,.8)+`<path d="M50 67.500 a3.2 3.2 0 1 0 2.6 5 a2.4 2.4 0 1 1 -2.6 -5Z" fill="#ffe680" stroke="${INK}" stroke-width="1"/>`.replace('.500','.5')+sp('M57 84 h6 v6 h-6Z','#3f7a58',{'stroke-width':1.4})+ln('M58.5 85.5 l3 3 M61.5 85.5 l-3 3','#cfe9d8',1)},
+ lancer:{t:dot(38,72,1.2,'#5f6878')+dot(62,72,1.2,'#5f6878')+dot(38,82,1.2,'#5f6878')+dot(62,82,1.2,'#5f6878')+ln('M44 66 l4 3',INK,1.2,.3),h:ln('M60 24 l4 2',INK,1.2,.35)},
+ pyro:{t:dot(41,78,1.1,'#ffd94a')+dot(58,84,1.1,'#ffd94a')+dot(45,88,.9,'#ffb82e')+ln('M43 64 Q50 68 57 64','#ffb82e',1.6),h:`<ellipse cx="38" cy="49" rx="2.6" ry="1.3" fill="#24121c" opacity=".2"/>`},
+ golem:{t:ln('M37 66 l5 2 M60 90 l4 -2',INK,1.3,.35)+dot(36,88,1.2,'#5f6878')+dot(64,66,1.2,'#5f6878')+ln('M43 90 h14','#5f6878',1.4)+ln('M45 92.5 h10','#5f6878',1.2,.7),h:ln('M34 24 l5 2 M64 50 l3 -3',INK,1.2,.3)},
+ jinx:{t:dot(50,64,1.6,G)+dot(50,92,1.3,G),h:dot(40,48,1.2,'#ff8fb0')+dot(60,48,1.2,'#ff8fb0')},
+ deuce:{t:`<path d="M43 62 q3.500 5 7 0 q3.500 5 7 0 l-1 5 q-6 3 -12 0Z" fill="#fff8e6" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>`.replace(/\.500/g,'.5')+dot(44,80,1.2,G)+dot(56,74,1.2,G)},
+ trey:{t:`<ellipse cx="43" cy="74" rx="2.6" ry="3.400" fill="#5a3a1c" stroke="${INK}" stroke-width="1.200"/>`.replace(/(\.\d)00/g,'$1')+ln('M56 68 q2 8 -1 16 M38 84 q2 4 0 8',INK,1.2,.4)+sp('M57 86 q5 -3 8 2 q-4 4 -8 -2Z','#6cc552',{'stroke-width':1.4})},
+ morrigan:{t:sc(50,64,2.6,'#cfd6e2',{'stroke-width':1.4})+dot(50,64,1,'#e0354c')+ln('M36 98 l2 4 l2 -3 l2 4 M58 99 l2 3 l2 -4 l2 3',INK,1.2,.5)},
+ fife:{t:ln('M37 84 Q50 88 63 84','#6b3f24',2.6)+sc(50,86.4,2,G,{'stroke-width':1.4})+`<path d="M41 68 v6 M41 68 l4 -1 v5" fill="none" stroke="${INK}" stroke-width="1.200" stroke-linecap="round"/><circle cx="39.800" cy="74" r="1.500" fill="${INK}"/><circle cx="43.800" cy="72" r="1.500" fill="${INK}"/>`.replace(/(\.\d)00/g,'$1')},
+ sexton:{t:ln('M53 76 Q58 82 62 77',G,1.4)+sc(53,76,1.8,G,{'stroke-width':1.2})+dot(46,70,1,'#8a93a3')+dot(46,78,1,'#8a93a3')},
+ gambler:{t:sp('M56 68 l6 -1 l-1 5 l-5 1Z','#e0354c',{'stroke-width':1.4})+ln('M42 80 Q47 85 52 80',G,1.3)+dot(42,80,1.3,G)}
+}})();
 function P(id,full){const h=H[id],a=ART[id](h),sk=h.skin||'#f2c29b',w=a.w||15,sL=50-w,sR=50+w,s=a.s&&(full||a.s<1.2)?a.s:1;
- const arm=(o,sx)=>{if(!o)return'';const[hx,hy]=o.hand,col=o.col||a.sleeve||h.cloth,aw=o.w||7,mx=(sx+hx)/2+(o.bend?(sx<50?-9:9):(sx<50?-2.5:2.5)),my=(66+hy)/2+(o.bend?7:3.5),hand=o.item&&/class="o" cx="0" cy="0" r="8.5"/.test(o.item)?'':sc(hx,hy,5.4,o.col&&o.col!==col?o.col:sk);
-  const ln=limb(`M${sx} 66 Q${mx} ${my} ${hx} ${hy}`,col,aw);return o.over?ln+hand+o.item:ln+o.item+hand};
+ /* arms are two segments with a real elbow. Ink and fill live in twin .fa groups that move together, so the joint stays seamless at any angle */
+ const arm=(o,sx)=>{if(!o)return'';const[hx,hy]=o.hand,col=o.col||a.sleeve||h.cloth,aw=o.w||7,out=sx<50?-1:1,ex=+((sx+hx)/2+out*(o.bend?7:3)).toFixed(1),ey=+((66+hy)/2+(o.bend?5:2)).toFixed(1),bare=col===sk,
+   hand=o.item&&/class="o" cx="0" cy="0" r="8.5"/.test(o.item)?'':sc(hx,hy,5.4,o.col&&o.col!==col?o.col:sk)+`<path d="M${hx-3.4} ${hy-1.6} A4 4 0 0 1 ${hx+.4} ${hy-4.2}" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".5"/>`,
+   up=`M${sx} 66 L${ex} ${ey}`,fo=`M${ex} ${ey} L${hx} ${hy}`,org=` style="transform-origin:${ex}px ${ey}px"`,wx=+(ex+(hx-ex)*.62).toFixed(1),wy=+(ey+(hy-ey)*.62).toFixed(1),
+   cuff=bare?st(`M${wx} ${wy} L${+(ex+(hx-ex)*.8).toFixed(1)} ${+(ey+(hy-ey)*.8).toFixed(1)}`,a.boot||'#3a2418',aw+.4,{'stroke-linecap':'butt'}):st(`M${wx} ${wy} L${hx} ${hy}`,'#1a0820',aw,{opacity:.2,'stroke-linecap':'butt'});
+  return st(up,INK,aw+5)+`<g class="fa"${org}>${st(fo,INK,aw+5)}</g>`+st(up,col,aw)+`<g class="fa"${org}>${st(fo,col,aw)}${cuff}<g class="wr" style="transform-origin:${hx}px ${hy}px">${o.over?hand+o.item:o.item+hand}</g></g>`};
+ const boot=(x,d)=>st(`M${x-d*.6} 96.5 L${x-d*.4} 100.5`,'#1a0820',7.5,{opacity:.2,'stroke-linecap':'butt'})+sp(`M${x-6.5} 101.5 Q${x-7.5} 109.6 ${x} 109.6 Q${x+7.5} 109.6 ${x+6.5} 101.5 Q${x} 99.4 ${x-6.5} 101.5Z`.replace(/NaN/g,'0'),a.boot)+`<path d="M${x-5.2+d*1.2} 104 Q${x-4.4+d*1.2} 102.2 ${x-1+d*1.2} 102" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".4"/><path d="M${x-5.6} 107.4 Q${x} 109.4 ${x+5.6} 107.4" fill="none" stroke="#1a0820" stroke-width="1.4" stroke-linecap="round" opacity=".35"/>`;
  const legs=a.robe?`<g class="leg l" style="transform-origin:43px 98px">${se(43,105.5,6.5,4,a.boot)}</g><g class="leg r" style="transform-origin:57px 98px">${se(57,105.5,6.5,4,a.boot)}</g>`
-  :`<g class="leg l" style="transform-origin:${50-w*.45}px 88px">${limb(`M${50-w*.45} 88 L${50-w*.5} 101`,a.leg,7.5)}${se(50-w*.5-1,105,7.5,4.6,a.boot)}</g><g class="leg r" style="transform-origin:${50+w*.45}px 88px">${limb(`M${50+w*.45} 88 L${50+w*.5} 101`,a.leg,7.5)}${se(50+w*.5+1,105,7.5,4.6,a.boot)}</g>`;
- const body=`<g${s!==1?` transform="translate(50 108) scale(${s}) translate(-50 -108)"`:''}><g class="rig">${legs}<g class="up">${a.bk?`<g class="bk">${a.bk}</g>`:''}<g class="arm b" style="transform-origin:${sL}px 66px">${arm(a.armB,sL)}</g><g class="torso">${a.torso}</g><g class="head">${a.hb||''}${a.head}</g><g class="arm f" style="transform-origin:${sR}px 66px">${arm(a.armF,sR)}</g></g></g></g>`;
+  :`<g class="leg l" style="transform-origin:${50-w*.45}px 88px">${limb(`M${50-w*.45} 88 L${50-w*.5} 101`,a.leg,7.5)}${boot(50-w*.5-1,-1)}</g><g class="leg r" style="transform-origin:${50+w*.45}px 88px">${limb(`M${50+w*.45} 88 L${50+w*.5} 101`,a.leg,7.5)}${boot(50+w*.5+1,1)}</g>`;
+ const body=`<g${s!==1?` transform="translate(50 108) scale(${s}) translate(-50 -108)"`:''}><g class="rig">${legs}<g class="up">${a.bk?`<g class="bk">${a.bk}</g>`:''}<g class="arm b" style="transform-origin:${sL}px 66px">${arm(a.armB,sL)}</g><g class="torso">${a.torso}${(DT[id]&&DT[id].t)||''}${a.armF||a.armB?`<ellipse cx="50" cy="61.5" rx="${(w*.86).toFixed(1)}" ry="3.8" fill="#1a0820" opacity=".2"/>`:''}</g><g class="head">${a.hb||''}${a.head}${(DT[id]&&DT[id].h)||''}</g><g class="arm f" style="transform-origin:${sR}px 66px">${arm(a.armF,sR)}</g></g></g></g>`;
  return full?`<svg viewBox="-6 -16 112 136" class="spr" aria-hidden="true">${body}</svg>`:`<svg viewBox="17 5 66 66" class="spr por" aria-hidden="true">${body}</svg>`}
 
 /* ---------- monsters for Endless: same skeleton as the heroes, so they share the animations ---------- */
@@ -1510,11 +1545,18 @@ gambler:{
 };
 const PARTS=['f','b','up','head','rig','ll','lr'];
 const kf=a=>a.map(([offset,r,y=0,sx=1,sy=1,x=0])=>({offset,transform:`translate(${x}px,${y}px) rotate(${r}deg) scale(${sx},${sy})`}));
-const rigOf=el=>{const q=s=>el.querySelector(s);return{rig:q('.rig'),up:q('.up'),head:q('.head'),f:q('.arm.f'),b:q('.arm.b'),ll:q('.leg.l'),lr:q('.leg.r')}};
+const rigOf=el=>{const q=s=>el.querySelector(s);return{rig:q('.rig'),up:q('.up'),head:q('.head'),f:q('.arm.f'),b:q('.arm.b'),ll:q('.leg.l'),lr:q('.leg.r'),ff:el.querySelectorAll('.arm.f .fa'),fb:el.querySelectorAll('.arm.b .fa'),wf:q('.arm.f .wr'),wb:q('.arm.b .wr')}};
+/* arms stay on the shoulder: a keyframe's lift becomes extra swing, and the elbow bends the natural way with it */
+const armR=(k,r,y)=>r+(y<-3?(y+3)*1.3*(k==='f'?1:-1):0);
+const kfArm=(k,a)=>a.map(([offset,r,y=0,sx=1,sy=1])=>({offset,transform:`rotate(${armR(k,r,y).toFixed(1)}deg) scale(${sx},${sy})`}));
+const foreR=(k,r,y)=>Math.max(-52,Math.min(52,armR(k,r,y)*.42));
+/* the wrist keeps a raised weapon upright instead of tipping it over the face; on a downswing it locks and the weapon follows the arm */
+const kfWrist=(k,a)=>a.map(([offset,r,y=0])=>{const t=armR(k,r,y)+foreR(k,r,y),up=k==='f'?t<0:t>0;return{offset,transform:`rotate(${(up?Math.max(-120,Math.min(120,-t*.8)):0).toFixed(1)}deg)`}});
+const kfFore=(k,a)=>a.map(([offset,r,y=0])=>({offset,transform:`rotate(${Math.max(-52,Math.min(52,armR(k,r,y)*.42)).toFixed(1)}deg)`}));
 const NOMO=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* play one animation set on a rig; loop=true for victory dances */
 function playSet(p,k,loop,rate=1,delay=0){if(!k||!p||!p.rig||NOMO||!p.rig.animate)return;const o=loop?{duration:k.d,iterations:Infinity,easing:k.e||'ease-in-out',delay}:{duration:k.d/rate,easing:k.e||'ease-out'};
- for(const key of PARTS)if(k[key]&&p[key])p[key].animate(kf(k[key]),o)}
+ for(const key of PARTS)if(k[key]&&p[key]){if(key==='f'||key==='b'){p[key].animate(kfArm(key,k[key]),o);if(!(typeof MANY!=='undefined'&&MANY)){const fa=kfFore(key,k[key]);(p['f'+key]||[]).forEach(e=>e.animate(fa,o));if(p['w'+key])p['w'+key].animate(kfWrist(key,k[key]),o)}}else p[key].animate(kf(k[key]),o)}}
 /* generic victory hop for anything without its own dance (monsters) */
 const HOP={d:560,rig:[[0,0,0,1.07,.92],[.45,0,-13,.96,1.06],[1,0,0,1.07,.92]],f:[[0,-8],[.45,-34,-10],[1,-8]],b:[[0,8],[.45,34,-10],[1,8]]};
 function cheer(p,id,delay=0){playSet(p,(HA[id]&&HA[id].win)||HOP,true,1,delay)}
