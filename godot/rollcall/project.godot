@@ -1,0 +1,35 @@
+; Engine configuration file.
+; Roll Call, Godot port. Open with Godot 4.5 or newer.
+
+config_version=5
+
+[application]
+
+config/name="Roll Call"
+config/description="Hero drafting, Yahtzee-style dice and auto-battles."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.5", "Mobile")
+
+[autoload]
+
+Data="*res://scripts/data.gd"
+
+[display]
+
+window/size/viewport_width=390
+window/size/viewport_height=844
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=1
+
+[importer_defaults]
+
+texture={
+"mipmaps/generate": true
+}
+
+[rendering]
+
+renderer/rendering_method="mobile"
+textures/canvas_textures/default_texture_filter=2
+environment/defaults/default_clear_color=Color(0.184, 0.149, 0.439, 1)
