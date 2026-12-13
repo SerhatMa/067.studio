@@ -517,7 +517,7 @@ func _hero_tile(id: String) -> Control:
 			v.add_child(mx)
 	else:
 		var ar := Save.hero_arena(id)
-		var where := UI.label("Found in chests from %s" % Save.m.ARENAS[ar].n if ar >= 0 else "Found in chests", 10, UI.MUTED)
+		var where := UI.label("In %s chests" % Save.m.ARENAS[ar].n if ar >= 0 else "In chests", 10, UI.MUTED)
 		where.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(where)
 	b.pressed.connect(func():

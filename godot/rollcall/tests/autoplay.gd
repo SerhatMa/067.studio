@@ -25,6 +25,7 @@ func _ready() -> void:
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
 	await _wait(0.6)
+	await _tap_test()
 	await _hub_tour("fresh")
 	# Battle
 	main.start_mode("battle")
@@ -74,6 +75,111 @@ func _ready() -> void:
 	print("autoplay finished: ", n, " screenshots in ", out_dir)
 	print("save after run: trophies ", Save.d.tr, " gold ", Save.d.gold, " rating ", Save.d.rk.r, " endless best ", Save.d.end.best)
 	get_tree().quit()
+
+
+## Real pointer events, to prove the buttons can be pressed (everything else here calls functions directly).
+func _tap(pos: Vector2) -> void:
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = pos
+		ev.global_position = pos
+		Input.parse_input_event(ev)
+		await _wait(0.08)
+
+
+func _find_button(root: Node, text: String) -> Button:
+	for c in root.get_children():
+		if c is Button and c.text == text and c.is_visible_in_tree():
+			return c
+		var r := _find_button(c, text)
+		if r != null:
+			return r
+	return null
+
+
+func _tap_button(text: String) -> bool:
+	var b := _find_button(main, text)
+	if b == null:
+		print("TAP TEST: no button '", text, "'")
+		return false
+	await _tap(b.get_global_rect().get_center())
+	await _wait(0.25)
+	return true
+
+
+func _tap_test() -> void:
+	var ok := true
+	await _tap_button("Heroes")
+	ok = ok and main.hub.tab == "heroes"
+	await _tap_button("Play")
+	ok = ok and main.hub.tab == "home"
+	await _tap_button("Quests")
+	ok = ok and _find_button(main, "Close") != null
+	await _tap_button("Close")
+	ok = ok and _find_button(main, "Close") == null
+	await _tap_button("Endless")
+	ok = ok and Save.d.mode == "endless"
+	await _tap_button("Battle")
+	ok = ok and Save.d.mode == "battle"
+	await _wait(0.2)
+	# the big play button now also reads "Battle": take the lower one
+	var play: Button = null
+	for b in _all_buttons(main):
+		if b.text == "Battle" and b.is_visible_in_tree() and (play == null or b.global_position.y > play.global_position.y):
+			play = b
+	await _tap(play.get_global_rect().get_center())
+	await _wait(2.6)
+	ok = ok and not main.hub.visible and main.state != null
+	await _wait(1.2)
+	# take a card by tapping it, roll by tapping, hold a die by tapping
+	var before: int = main.picks_left
+	var cards: Array = []
+	for b in _all_buttons(main.tray_box):
+		if b.custom_minimum_size.y >= 180:
+			cards.append(b)
+	if cards.size() > 0:
+		await _tap(cards[0].get_global_rect().get_center())
+		await _wait(0.9)
+	ok = ok and main.picks_left == before - 1
+	while main.picks_left > 0 and main.offer.size() > 0:
+		main._take_card(0)
+		await _wait(0.9)
+	await _wait(0.8)
+	await _tap_button("Roll the dice")
+	await _wait(0.3)
+	ok = ok and main.dice[0] != 0
+	var die: Control = null
+	for c in main.tray_box.get_child(2).get_children():
+		die = c
+		break
+	if die != null:
+		await _tap(die.get_global_rect().get_center())
+	ok = ok and main.held[0]
+	# tap a hero on the field: its sheet opens
+	var any: Dictionary = main.views.values()[0]
+	await _tap(main.arena.global_position + any.node.position + Vector2(0, -40.0 * any.node.scale.y))
+	await _wait(0.3)
+	ok = ok and _find_button(main, "Close") != null
+	main.close_overlays()
+	await _wait(0.1)
+	await _tap_button("Quit")
+	await _shot("leave-sheet")
+	ok = ok and _find_button(main, "Leave") != null
+	await _tap_button("Leave")
+	await _wait(0.3)
+	ok = ok and main.hub.visible and main.state == null
+	print("TAP TEST: ", "passed" if ok else "FAILED")
+
+
+func _all_buttons(root: Node) -> Array:
+	var out := []
+	for c in root.get_children():
+		if c is Button:
+			out.append(c)
+		out.append_array(_all_buttons(c))
+	return out
 
 
 func _hub_tour(tag: String) -> void:

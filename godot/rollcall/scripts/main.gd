@@ -54,11 +54,46 @@ var left_e: Label
 func _ready() -> void:
 	theme = UI.theme
 	UI.host = self
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_apply_safe_area()
+	get_tree().root.size_changed.connect(_apply_safe_area)
 	_build_layout()
 	hub = Hub.new()
 	add_child(hub)
 	hub.play.connect(start_mode)
 	resized.connect(_relayout)
+
+
+## Keeps the interface clear of notches and gesture bars on phones.
+func _apply_safe_area() -> void:
+	if not OS.has_feature("mobile"):
+		return
+	var win := DisplayServer.window_get_size()
+	var safe := DisplayServer.get_display_safe_area()
+	if win.y <= 0 or safe.size.y <= 0:
+		return
+	var k := get_viewport_rect().size.y / float(win.y)
+	offset_top = max(0, safe.position.y) * k
+	offset_bottom = -max(0, win.y - safe.end.y) * k
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_back()
+
+
+## The phone's back button: close the top sheet, else offer to leave the match, else quit from the hub.
+func _back() -> void:
+	for i in range(get_child_count() - 1, -1, -1):
+		var c := get_child(i)
+		if c is Control and c.z_index >= 20 and not c.is_queued_for_deletion():
+			if c.z_index == 20:
+				c.queue_free()
+			return
+	if state != null:
+		_ask_leave()
+	else:
+		get_tree().quit()
 
 
 func _wait(sec: float) -> void:
@@ -223,6 +258,8 @@ func _show_banner(text: String, sub := "", col := Color("ffe08a")) -> void:
 
 
 func _shake(amount := 6.0) -> void:
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(int(amount * 5.0))
 	var tw := create_tween()
 	var base := Vector2(0, HUD_H)
 	for i in 4:
@@ -690,7 +727,7 @@ func _mvp_row(u, title: String) -> Control:
 # ------------------------------------------------------------------ end of match
 
 func _end_screen(title: String, good: bool, sub: String, squad: Array, stats: Array) -> VBoxContainer:
-	var o := UI.overlay(Color(0.1, 0.07, 0.3, 0.96))
+	var o := UI.overlay(Color(0.1, 0.07, 0.3, 1.0))
 	var body: VBoxContainer = o.body
 	var t := UI.label(title, 60, Color("ffe08a") if good else Color("ffb3bc"), true)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -877,15 +914,17 @@ func _add_view(side: String, m: Dictionary, k: int, x: float, y: float, sc: floa
 	bar.show_bar = unit != null or (state.endless and side == "p" and float(m.get("hpf", 1.0)) < 0.999)
 	bar.top = -124.0 * float(Data.rigs[id].scale)
 	c.add_child(bar)
+	var tag_panel: Control = null
 	if c.awake and k == 0:
 		var tag := UI.line(Data.heroes[id].skill, 15, Color("062b30"))
 		var pc := UI.panel(UI.CYAN, 8, 2, UI.INK, 3)
+		tag_panel = pc
 		pc.add_child(tag)
 		pc.position = Vector2(-40, 18)
 		pc.scale = Vector2(1.0, 1.0) / max(0.5, sc) * 0.72
 		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.add_child(pc)
-	views["%s:%d:%d" % [side, m.uid, k]] = {"node": c, "bar": bar, "unit": unit, "home": c.position, "m": m, "side": side}
+	views["%s:%d:%d" % [side, m.uid, k]] = {"node": c, "bar": bar, "unit": unit, "home": c.position, "m": m, "side": side, "tag": tag_panel}
 	if unit != null:
 		bar.set_values(unit.hp / unit.maxhp, unit.sh / unit.maxhp)
 	elif bar.show_bar:
@@ -1020,6 +1059,8 @@ func _on_battle_event(kind: String, a: Array) -> void:
 			n.queue_redraw()
 			t.bar.show_bar = false
 			t.bar.queue_redraw()
+			if t.tag != null:
+				t.tag.visible = false
 			fx.burst(_chest_pos(t), Color(a[0].h.color), 8, 150.0, 5.0, 0.45)
 			Sfx.play("die")
 			var tw := n.create_tween()
