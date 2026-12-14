@@ -902,6 +902,24 @@ body{background:#1f1850}
 @keyframes i-faf{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(3deg)}}
 @keyframes i-fab{0%,100%{transform:rotate(2deg)}50%{transform:rotate(-3deg)}}
 .sad .spr .fa{animation:none!important}
+
+/* match menu: top right of the match screen, with the friend-link status dot */
+.mbtn{appearance:none;border:0;position:absolute;right:12px;bottom:-17px;z-index:6;width:30px;height:30px;border-radius:50%;padding:0;display:grid;place-items:center;color:var(--ivory);background:linear-gradient(#8976cd,#5b45ba);box-shadow:inset 0 1px 0 #ffffff33,0 0 0 2px #28205b,0 2px 0 #28205b}
+.mbtn::after{content:"";position:absolute;inset:-8px}
+.mbtn svg{width:16px;height:16px}
+.mbtn i{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border-radius:50%;box-shadow:0 0 0 2px #28205b;display:none}
+.mbtn.on i,.mbtn.rc i,.mbtn.lost i{display:block}
+.mbtn.on i{background:#58d68d}
+.mbtn.rc i{background:#ffbb2e;animation:mpul 1s ease-in-out infinite}
+.mbtn.lost i{background:#ff5066}
+@keyframes mpul{50%{transform:scale(.6);opacity:.6}}
+#mBody{display:flex;flex-direction:column;gap:10px}
+#mBody .btn,#mBody .ghost{width:100%;margin:0}
+#mBody .mlv{margin:-4px 2px 2px;text-align:center}
+.mnet{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:#261e60}
+.mnet>i{flex:none;width:12px;height:12px;margin-top:4px;border-radius:50%;box-shadow:0 0 0 2px #1a1440}
+.mnet.on>i{background:#58d68d}.mnet.rc>i{background:#ffbb2e;animation:mpul 1s ease-in-out infinite}.mnet.lost>i{background:#ff5066}
+@media (prefers-reduced-motion:reduce){.mbtn.rc i,.mnet.rc>i{animation:none}}
 </style></head><body>
 <div id="app">
 <div id="splash" aria-label="Loading Roll Call"><div class="sp-in"><div class="bigdice" id="bigdice"></div><div class="logo disp">Roll <span>Call</span></div><div class="sp-bar"><i></i></div><div class="sp-t">Shuffling the deck…</div></div></div>
@@ -910,6 +928,7 @@ body{background:#1f1850}
   <div class="who p"><div class="av"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="#fff1d0" stroke="#24121c" stroke-width="1.6"/><circle cx="8" cy="8" r="1.9" fill="#3a1320"/><circle cx="16" cy="16" r="1.9" fill="#3a1320"/><circle cx="12" cy="12" r="1.9" fill="#3a1320"/></svg><span class="avp" id="avPp"></span><span class="avb" id="avP"></span></div><div><div class="nm" id="nmP">You</div><div class="hearts" id="hp"></div></div></div>
   <div class="mid"><div class="rnd disp" id="rnd">Round 1</div></div>
   <div class="who e"><div class="av"><svg viewBox="0 0 24 24"><path d="M3 18 L4 7 L9 12 L12 5 L15 12 L20 7 L21 18Z" fill="#ffd77a" stroke="#24121c" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="avb" id="avE"></span></div><div><div class="nm" id="nmE">Baron Vex</div><div class="hearts" id="he"></div></div></div>
+<button class="mbtn" id="mbtn" aria-label="Match menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg><i></i></button>
 <button class="mute" id="mute" aria-label="Sound on" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z" fill="currentColor"/><path class="wv" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="xx" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
 </header>
 
@@ -1007,29 +1026,63 @@ body{background:#1f1850}
 <div class="ov hide" id="lvl"></div>
 <div class="sheet hide" id="chest"><div class="bd" id="chestBody" style="text-align:center"></div></div>
 <div class="sheet hide" id="heroSheet"><div class="bd" id="heroBody"></div></div>
+<div class="sheet hide" id="mSheet"><div class="bd" id="mBody"></div></div>
 </div>
 
 <script>
 /* Online play over PeerJS (WebRTC, free public broker). Emulates the small room API the game uses. */
 (()=>{const PRE='rollcall-v1-';
+/* A friend room for two phones. The link survives sleep and app switching: both sides send a heartbeat,
+   a link that goes quiet is closed, the joining phone redials the host until it answers, and a phone that
+   wakes up checks its link at once. Presence (each side's full match state) is resent on every reconnect,
+   so the match carries on where it stopped. Status: waiting, connected, reconnecting, lost. */
 function mkRoom(name){return new Promise((res,rej)=>{
- const code=name.replace(/^rc-/,''),intent=window.__rcIntent||'join',opts=window.__peerOpts||{debug:0};
- let mine={},oppP=null,conn=null,myId=null,peer;const hs=[];
+ const code=name.replace(/^rc-/,''),intent=window.__rcIntent||'join',opts=window.__peerOpts||{debug:0},HOST=PRE+code,isHost=intent==='create';
+ const HB=2000,DEAD=9000,GIVEUP=120000;
+ let mine={},oppP=null,oppId=null,conn=null,pend=null,myId=null,peer=null,st='waiting',ready=false,gone=false,settled=false,lastRx=0,since=0,dialAt=0,mkAt=0,beat=0;
+ const hs=[],ss=[];
  const row=(peer,presence,me)=>({peer,presence,sameTab:me,isMe:me,kind:'viewer',by:null,guest:false,updatedAt:Date.now()});
- const snap=()=>{const a=[row(myId,mine,true)];if(conn&&conn.open&&oppP)a.push(row(conn.peer,oppP,false));return a};
+ const snap=()=>{const a=[row(myId,mine,true)];if(oppP&&oppId)a.push(row(oppId,oppP,false));return a};
  const fire=()=>{const ps=snap();hs.forEach(h=>{try{h({peers:ps,joined:[],left:[],updated:[]})}catch(e){console.error(e)}})};
- const wire=c=>{conn=c;c.on('open',()=>{c.send(mine);fire()});c.on('data',d=>{if(d&&typeof d==='object'){oppP=Object.freeze({...d});fire()}});c.on('close',()=>{if(conn===c){conn=null;oppP=null;fire()}});c.on('error',()=>{})};
- const api={name,peers:snap,connected:()=>!!(conn&&conn.open),
-  presence:async patch=>{const n={...mine};for(const k in patch){if(patch[k]===null)delete n[k];else n[k]=patch[k]}mine=n;if(conn&&conn.open)conn.send(n);fire()},
-  onPeers:h=>{hs.push(h);setTimeout(fire,0);return()=>{}},leave:async()=>{try{peer.destroy()}catch(e){}}};
- if(intent==='create'){peer=new Peer(PRE+code,opts);
-  peer.on('open',id=>{myId=id;res(api)});
-  peer.on('connection',c=>{if(conn&&conn.open){c.close();return}wire(c)});
-  peer.on('error',e=>{if(!myId)rej(new Error(e.type==='unavailable-id'?'That code is taken. Create another room.':"Couldn't reach the game server. Check your internet."))});
- }else{peer=new Peer(undefined,opts);let done=false;const fail=m=>{if(!done){done=true;rej(new Error(m))}};
-  peer.on('open',id=>{myId=id;const c=peer.connect(PRE+code,{reliable:true});wire(c);c.on('open',()=>{if(!done){done=true;res(api)}});setTimeout(()=>fail("Couldn't connect. Check the code, or put both phones on the same Wi-Fi."),15000)});
-  peer.on('error',e=>fail(e.type==='peer-unavailable'?'No room with that code.':"Couldn't reach the game server. Check your internet."));}
- peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+ const setSt=v=>{if(st===v)return;st=v;if(v==='reconnecting')since=Date.now();ss.forEach(h=>{try{h(v)}catch(e){console.error(e)}})};
+ const open=()=>!!(conn&&conn.open);
+ const kill=c=>{try{c&&c.close()}catch(e){}};
+ const lose=c=>{if(c===pend)pend=null;if(c!==conn)return;conn=null;if(ready&&!gone){setSt('reconnecting');heal()}};
+ const wire=c=>{
+  c.on('open',()=>{if(gone){kill(c);return}if(c===pend)pend=null;
+   /* a second phone with the code must not knock out a live friend; the same friend coming back, or any caller after the link died, is let in */
+   if(open()&&conn!==c&&c.peer!==oppId&&Date.now()-lastRx<6000){kill(c);return}
+   const old=conn;conn=c;oppId=c.peer;lastRx=Date.now();if(old&&old!==c)kill(old);
+   ready=true;setSt('connected');try{c.send(mine)}catch(e){}fire();if(!settled){settled=true;res(api)}});
+  c.on('data',d=>{if(c!==conn)return;lastRx=Date.now();if(!d||typeof d!=='object'||d.__hb)return;oppP=Object.freeze({...d});fire()});
+  c.on('close',()=>lose(c));c.on('error',()=>lose(c))};
+ const dial=()=>{if(isHost||!peer||peer.disconnected||peer.destroyed)return;const now=Date.now();if(pend&&now-dialAt<8000)return;kill(pend);dialAt=now;
+  const c=peer.connect(HOST,{reliable:true});pend=c;wire(c)};
+ const mkPeer=()=>{const now=Date.now();if(now-mkAt<4000)return;mkAt=now;const old=peer;try{old&&old.destroy()}catch(e){}
+  const p=new Peer(isHost?HOST:undefined,opts);peer=p;
+  p.on('open',id=>{if(peer!==p)return;myId=id;if(isHost&&!settled){settled=true;res(api)}if(!isHost)dial();if(ready)fire()});
+  p.on('connection',c=>{if(peer!==p||gone||!isHost){kill(c);return}wire(c)});
+  p.on('disconnected',()=>{if(peer===p&&!gone)setTimeout(()=>{if(peer===p&&p.disconnected&&!p.destroyed){try{p.reconnect()}catch(e){}}},800)});
+  p.on('error',e=>{if(peer!==p||settled)return;settled=true;try{p.destroy()}catch(x){}
+   rej(new Error(e.type==='unavailable-id'?'That code is taken. Create another room.':e.type==='peer-unavailable'?'No room with that code.':"Couldn't reach the game server. Check your internet."))})};
+ /* puts the link back together, whatever broke: the peer, its broker connection, or the data channel */
+ const heal=()=>{if(gone)return;if(!peer||peer.destroyed){mkPeer();return}if(peer.disconnected){try{peer.reconnect()}catch(e){mkPeer()}return}if(!open())dial()};
+ const tick=setInterval(()=>{if(gone)return;const now=Date.now();
+  /* every third beat carries the full state, so anything lost around a reconnect is replaced within seconds */
+  if(open()){try{conn.send(++beat%3?{__hb:now}:mine)}catch(e){}if(now-lastRx>DEAD){const c=conn;conn=null;kill(c);if(ready){setSt('reconnecting');heal()}}}
+  else if(ready&&st==='reconnecting'){if(now-since>GIVEUP){setSt('lost');oppP=null;fire()}else heal()}},HB);
+ /* a phone coming back from sleep or another app: give the link 4 s to answer, then rebuild it */
+ const wake=()=>{if(gone||document.visibilityState==='hidden'||!ready)return;const now=Date.now();lastRx=Math.max(lastRx,now-DEAD+4000);
+  if(open()){try{conn.send({__hb:now})}catch(e){}}else{if(st==='lost')setSt('reconnecting');heal()}};
+ document.addEventListener('visibilitychange',wake);window.addEventListener('pageshow',wake);window.addEventListener('online',wake);document.addEventListener('resume',wake);
+ const api={name,peers:snap,connected:open,status:()=>st,
+  onStatus:h=>{ss.push(h);return()=>{}},
+  reconnect:()=>{if(gone||!ready)return;since=Date.now();mkAt=0;dialAt=0;if(open()){const c=conn;conn=null;kill(c)}setSt('reconnecting');heal()},
+  presence:async patch=>{const n={...mine};for(const k in patch){if(patch[k]===null)delete n[k];else n[k]=patch[k]}mine=n;if(open()){try{conn.send(n)}catch(e){}}fire()},
+  onPeers:h=>{hs.push(h);setTimeout(fire,0);return()=>{}},
+  leave:async()=>{gone=true;clearInterval(tick);document.removeEventListener('visibilitychange',wake);window.removeEventListener('pageshow',wake);window.removeEventListener('online',wake);document.removeEventListener('resume',wake);try{peer&&peer.destroy()}catch(e){}}};
+ mkPeer();
+ if(!isHost)setTimeout(()=>{if(!settled){settled=true;gone=true;clearInterval(tick);try{peer&&peer.destroy()}catch(e){}rej(new Error("Couldn't connect. Check the code, or put both phones on the same Wi-Fi."))}},15000);
 })}
 /* PeerJS is only needed for friend matches, so it loads on first use; a slow or blocked CDN can no longer hold up the game */
 let peerLoad=null;const loadPeer=()=>peerLoad||(peerLoad=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';sc.async=true;const to=setTimeout(()=>rej(new Error('timeout')),12000);sc.onload=()=>{clearTimeout(to);res()};sc.onerror=()=>{clearTimeout(to);rej(new Error('load'))};document.head.appendChild(sc)}).catch(e=>{peerLoad=null;throw e}));
@@ -1640,7 +1693,7 @@ function nextRound(){if(S.endless)return nextWave();S.round++;S.showdown=S.lives
  renderHUD();S.phase='draft';S.draw={i:0,total:base()+(S.lost.p?1:0)};refreshBoard();if(S.mode==='online')sendState();
  const go=()=>{S.phase='draft';S.draw={i:0,total:base()+(S.lost.p?1:0)};nextOffer()};
  banner(S.showdown?'Showdown!':`Round ${S.round}`,S.showdown?'2 picks · every card counts double':S.mode==='hot'?`${S.names.p} goes first`:S.lost.p?'Comeback: +1 pick':'');sfx.horn();
- setTimeout(()=>S.mode==='hot'?passTo(()=>{if(S.lost.p)banner(S.names.p,'Comeback: +1 pick');go()}):go(),850)}
+ {const g=S;setTimeout(()=>{if(S!==g||S.left)return;S.mode==='hot'?passTo(()=>{if(S.lost.p)banner(S.names.p,'Comeback: +1 pick');go()}):go()},850)}}
 const oppTotal=()=>S.mode==='hot'||S.endless?0:base()+(S.lost.e?1:0);
 function oppPicks(){if(S.mode==='ai')return S.aiPk;const o=ONL.os;return S.mode==='online'&&o&&o.g===ONL.gNo&&o.r===S.round&&Array.isArray(o.pk)?o.pk:[]}
 /* how much each woken skill is worth to a rival, as extra boost percent */
@@ -1828,13 +1881,13 @@ function hit(u,t,dmg,crit,q){if(!t.alive)return 0;const ot=T>25?1+(T-25)*.15:1;d
   t.hp=0;t.alive=false;t.chip.animate([{transform:'none',opacity:1,filter:'brightness(3)'},{transform:'translateY(-26px) rotate(-34deg) scale(1.08)',opacity:1,filter:'none',offset:.32,easing:'ease-in'},{transform:'rotate(82deg) translate(-4%,-12%) scale(.9)',opacity:1,filter:'none',offset:.7},{transform:'rotate(82deg) translate(-4%,-12%) scale(.9)',opacity:.38,filter:'grayscale(1) brightness(.75)'}],{duration:620/speed});t.el.classList.add('dead');t.el.classList.remove('frz','stn','chl','wth','tnt','brn','shd','hexd','boosted','skilled','hurt');t._s=0;sfx.die();const[x,y]=apos(t);fxDeath(x,y,t.side==='p'?'#4aa3ff':'#ff5066')}return dmg}
 function heal(t,amt,quiet){if(!t.alive||t.noheal>0)return;amt=Math.round(amt);t.hp=Math.min(t.maxhp,t.hp+amt);if(!quiet){sfx.heal();float(t,'+'+amt,'heal')}const[x,y]=apos(t);if(quiet)FX.spray(x,y,{n:3,col:['#8dffab','#ffe27a'],sh:'plus',dir:-Math.PI/2,arc:.9,sp:[40,100],life:[.4,.7],sz:[2.2,3.4],jx:CS*.4,fade:1});else fxImpact('heal',x,y,0)}
 function endBattle(pa,ea){cancelAnimationFrame(raf);S.ot=0;S.phase='result';const w=pa&&!ea?'p':ea&&!pa?'e':null;U.forEach(u=>{u.el.classList.remove('frz','stn','chl','wth','tnt','brn','hurt');if(u.alive&&u.side===w){u.el.style.setProperty('--dl',-(Math.random()*.5).toFixed(2)+'s');u.el.classList.add('win');if(!MANY)cheer(u.pt,u.id,-Math.random()*400)}});
- setTimeout(()=>{if(S.endless)return endWave(w);let brk=null;if(w==='p'){S.lives.e--;S.lost={p:false,e:true};S.st.won++;brk='e'}else if(w==='e'){S.lives.p--;S.lost={p:true,e:false};brk='p'}else S.lost={p:false,e:false};
+ {const g0=S;setTimeout(()=>{if(S!==g0||S.left)return;if(S.endless)return endWave(w);let brk=null;if(w==='p'){S.lives.e--;S.lost={p:false,e:true};S.st.won++;brk='e'}else if(w==='e'){S.lives.p--;S.lost={p:true,e:false};brk='p'}else S.lost={p:false,e:false};
   renderHUD(brk);if(S.mode==='hot'&&w){banner(`${S.names[w]} wins!`,`${S.names[w==='p'?'e':'p']} gets a comeback pick`,'good');sfx.win();FX.confetti(60)}else if(w==='p'){banner('Round won!','','good');sfx.win();vib([30,60,30]);FX.confetti(60)}else if(w==='e'){banner('Round lost','Comeback pick next round','bad');sfx.lose();vib(80)}else banner('Draw!','No hearts lost');
   const ms=S.mode==='hot'?(w||'p'):(w==='e'?'e':'p'),mvp=U.filter(u=>u.side===ms).sort((a,b)=>b.dealt-a.dealt)[0],mvpL=ms==='p'&&S.mode!=='hot'?'Your MVP':S.names[ms]+"'s MVP",over=S.lives.p<=0||S.lives.e<=0;
   tray(`<div class="th"><div><div class="res disp" style="color:${w==='p'?'#ffe08a':w==='e'?'#ffb3bc':'#fff1d0'}">${S.mode==='hot'&&w?S.names[w]+' wins':w==='p'?'Victory':w==='e'?'Defeat':'Draw'}</div><div class="ts">${over?(S.lives.e<=0?esc(S.names.e)+' is out of hearts.':S.names.p==='You'?'You are out of hearts.':esc(S.names.p)+' is out of hearts.'):w==='p'?esc(S.names.e)+' gets an extra pick next round.':w==='e'?(S.names.p==='You'?'You get':esc(S.names.p)+' gets')+' an extra pick next round.':'No hearts lost.'}</div></div></div>
    ${mvp?`<div class="mvp"><div class="cp" style="--c:${mvp.h.color}">${P(mvp.id)}</div><div><b>${mvpL}: ${mvp.h.name}</b><div class="ts">${mvp.dealt} damage dealt${mvp.skill?', '+mvp.h.skill+' awake':''}</div></div></div>`:''}
    <button class="btn" id="nx">${over?'See results':'Next round'}</button>`);
-  $('#nx').addEventListener('click',()=>{sfx.tap();over?showEnd(S.lives.e<=0):nextRound()})},700)}
+  {const g=S;$('#nx').addEventListener('click',e=>{if(S!==g||S.left||e.currentTarget.disabled)return;e.currentTarget.disabled=true;sfx.tap();over?showEnd(S.lives.e<=0):nextRound()})}},700)}}
 
 /* ---------- battle scenes ----------
    Each scene is three layers: painted ground (stretches with the arena), small ground details
@@ -2036,14 +2089,14 @@ function waveSettle(){const E=S.end,w=S.round,lost=[];E.cleared=w;S.st.won++;
  SV.gold+=g;SV.gems+=gm;E.gold+=g;E.gems+=gm;if(w>SV.end.best){SV.end.best=w;E.nb=1}save();return{lost,g,gm,first}}
 function endWave(w){const E=S.end,wv=S.round;
  if(w!=='p'){S.sq.p.forEach(m=>E.fallen.push(m.id));S.sq.p=[];renderHUD();banner('Overrun','The horde broke through','bad');sfx.lose();vib(80);
-  tray(`<div class="th"><div><div class="res disp" style="color:#ffb3bc">Run over</div><div class="ts">${E.cleared?`Your squad held for ${E.cleared} wave${E.cleared>1?'s':''}.`:'The first wave got through.'}</div></div></div><button class="btn" id="nx">See results</button>`);$('#nx').addEventListener('click',()=>{sfx.tap();endRun()});return}
+  tray(`<div class="th"><div><div class="res disp" style="color:#ffb3bc">Run over</div><div class="ts">${E.cleared?`Your squad held for ${E.cleared} wave${E.cleared>1?'s':''}.`:'The first wave got through.'}</div></div></div><button class="btn" id="nx">See results</button>`);{const g=S;$('#nx').addEventListener('click',e=>{if(S!==g||S.left||e.currentTarget.disabled)return;e.currentTarget.disabled=true;sfx.tap();endRun()})}return}
  const boss=E.boss,r=waveSettle(),mvp=U.filter(u=>u.side==='p').sort((a,b)=>b.dealt-a.dealt)[0];renderHUD();
  banner(boss?'Boss down!':'Wave cleared',r.lost.length?r.lost.map(id=>H[id].name).join(', ')+' fell':'','good');sfx.win();vib([30,60,30]);FX.confetti(boss?100:40);
  tray(`<div class="th"><div><div class="res disp" style="color:#ffe08a">Wave ${wv} cleared</div><div class="ts">${r.lost.length?`<b>${r.lost.map(id=>H[id].name).join(', ')}</b> fell and ${r.lost.length>1?'are':'is'} out for this run.`:'Everyone made it. Health carries into the next wave.'}${boss?' Scorecard refreshed, one more redeal.':''}</div></div></div>
   <div class="rwl wvr">${ICO.gold}<b>+${r.g}</b>${r.gm?ICO.gem+`<b>+${r.gm}</b>`:''}${boss?ICO.chest+'<b>Boss chest</b>':''}</div>${r.first?`<div class="pill" style="margin-bottom:12px">First time past wave ${wv}</div>`:''}
   ${mvp?`<div class="mvp"><div class="cp" style="--c:${mvp.h.color}">${P(mvp.id)}</div><div><b>MVP: ${mvp.h.name}</b><div class="ts">${mvp.dealt} damage dealt${mvp.skill?', '+mvp.h.skill+' awake':''}</div></div></div>`:''}
   <button class="btn" id="nx">${(wv+1)%5===0?'Face the boss':'Next wave'}</button>`);
- $('#nx').addEventListener('click',()=>{sfx.tap();nextRound()});
+ {const g=S;$('#nx').addEventListener('click',e=>{if(S!==g||S.left||e.currentTarget.disabled)return;e.currentTarget.disabled=true;sfx.tap();nextRound()})}
  if(boss){const g=S;setTimeout(()=>S===g&&openChest(wv%10===0?'big':'small','Boss chest'),1100)}}
 function endRun(){const E=S.end,n=E.cleared,e=$('#end'),nb=!!E.nb&&n>0;e.classList.toggle('won',nb);$('#endT').textContent=nb?'New best!':'Run over';$('#endT').className='endt disp '+(nb?'win':'lose');
  $('#endS').textContent=n?`You cleared ${n} wave${n>1?'s':''} before the horde got through.`:'The horde got through on the first wave.';
@@ -2264,13 +2317,13 @@ $('#home').addEventListener('click',()=>{sfx.tap();$('#end').classList.add('hide
 load();
 /* ---------- boot ---------- */
 $('#bigdice').innerHTML=[5,6].map(v=>`<div class="die${v===1?' one':''}">${dieInner(v)}</div>`).join('');
-function start(mode,delay,ranked,endless){ac();sfx.pick();newGame(mode,ranked,endless);$('#arena').classList.toggle('endl',!!S.endless);setScene(S.endless?'grave':S.ranked?sceneFor('ranked'):mode==='ai'?sceneFor('battle'):'glade');if(S.endless){$('#tray').innerHTML='';$('#avP').innerHTML='';$('#avE').innerHTML='';$('#avPp').innerHTML=SV.av&&SV.heroes[SV.av]?`<span style="--c:${H[SV.av].color}">${P(SV.av)}</span>`:''}else if(mode!=='hot'){delay=S.ranked?2300:1750;$('#vsE').textContent=S.names.e;const v=$('#vs');v.classList.toggle('rk',!!S.ranked);$('#avPp').innerHTML=SV.av&&SV.heroes[SV.av]?`<span style="--c:${H[SV.av].color}">${P(SV.av)}</span>`:'';$('#vsP').textContent=S.names.p;$('#avP').innerHTML=S.ranked?badge(SV.rk.r,'sm'):'';$('#avE').innerHTML=S.ranked?badge(S.rk.rr,'sm'):'';if(S.ranked){const gap=S.rk.rr-SV.rk.r;$('#vsEr').innerHTML=badge(S.rk.rr,'sm')+`<span>${S.rk.rr}${S.rk.lv>1?', heroes level '+S.rk.lv:''}</span>`;$('#vsPr').innerHTML=badge(SV.rk.r,'sm')+`<span>${SV.rk.r}</span>`;$('#vsTag').textContent=gap>=60?'Underdog match: big bonus if you win':gap>=0?'Fair fight: bonus rating and gold':'You are favoured: smaller gain'}v.classList.remove('hide');v.querySelectorAll('.vban,.vsm').forEach(e=>{e.style.animation='none';void e.offsetWidth;e.style.animation=''});setTimeout(()=>{sfx.horn()},250);setTimeout(()=>v.classList.add('hide'),S.ranked?2150:1600)}$('#title').classList.add('hide');$('#end').classList.add('hide');$('#endSquad').innerHTML='';renderHUD();refreshBoard();setTimeout(nextRound,delay||350)}
+function start(mode,delay,ranked,endless){ac();sfx.pick();newGame(mode,ranked,endless);$('#arena').classList.toggle('endl',!!S.endless);setScene(S.endless?'grave':S.ranked?sceneFor('ranked'):mode==='ai'?sceneFor('battle'):'glade');if(S.endless){$('#tray').innerHTML='';$('#avP').innerHTML='';$('#avE').innerHTML='';$('#avPp').innerHTML=SV.av&&SV.heroes[SV.av]?`<span style="--c:${H[SV.av].color}">${P(SV.av)}</span>`:''}else if(mode!=='hot'){delay=S.ranked?2300:1750;$('#vsE').textContent=S.names.e;const v=$('#vs');v.classList.toggle('rk',!!S.ranked);$('#avPp').innerHTML=SV.av&&SV.heroes[SV.av]?`<span style="--c:${H[SV.av].color}">${P(SV.av)}</span>`:'';$('#vsP').textContent=S.names.p;$('#avP').innerHTML=S.ranked?badge(SV.rk.r,'sm'):'';$('#avE').innerHTML=S.ranked?badge(S.rk.rr,'sm'):'';if(S.ranked){const gap=S.rk.rr-SV.rk.r;$('#vsEr').innerHTML=badge(S.rk.rr,'sm')+`<span>${S.rk.rr}${S.rk.lv>1?', heroes level '+S.rk.lv:''}</span>`;$('#vsPr').innerHTML=badge(SV.rk.r,'sm')+`<span>${SV.rk.r}</span>`;$('#vsTag').textContent=gap>=60?'Underdog match: big bonus if you win':gap>=0?'Fair fight: bonus rating and gold':'You are favoured: smaller gain'}v.classList.remove('hide');v.querySelectorAll('.vban,.vsm').forEach(e=>{e.style.animation='none';void e.offsetWidth;e.style.animation=''});setTimeout(()=>{sfx.horn()},250);setTimeout(()=>v.classList.add('hide'),S.ranked?2150:1600)}$('#title').classList.add('hide');$('#end').classList.add('hide');$('#endSquad').innerHTML='';$('#tray').innerHTML='';renderHUD();refreshBoard();updMB();{const g=S;setTimeout(()=>{if(S===g)nextRound()},delay||350)}}
 $('#play').addEventListener('click',()=>{const m=SV.mode;m==='ranked'?startRk():m==='endless'?startEndless():startRanked()});
 $('#questSheet').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)hubAct(b.dataset.act)});
-$('#again').addEventListener('click',()=>{if(S.mode==='online'){if(!ONL.opp){toast('Your friend left the room');return}ONL.gNo++}S.endless?startEndless():S.mode==='ai'?(S.ranked?startRk():startRanked()):start(S.mode)});
+$('#again').addEventListener('click',()=>{if($('#end').classList.contains('hide'))return;if(S.mode==='online'){if(!ONL.opp||ONL.quit){toast('Your friend left the room');return}ONL.gNo++}S.endless?startEndless():S.mode==='ai'?(S.ranked?startRk():startRanked()):start(S.mode)});
 $('#passGo').addEventListener('click',()=>{ac();sfx.pick();$('#pass').classList.add('hide');const f=S.passCb;S.passCb=null;f&&f()});
 /* ---------- online ---------- */
-const ONL={nr:null,me:null,opp:null,host:false,os:null,gNo:0,live:false};
+const ONL={nr:null,me:null,opp:null,host:false,os:null,gNo:0,live:false,st:'',quit:false};
 const roomP=(window.claude&&typeof window.claude.use==='function')?Promise.resolve(window.claude.use('room')).catch(()=>null):Promise.resolve(null);
 const lob=h=>{$('#lobby').innerHTML=h};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -2288,11 +2341,13 @@ function checkOpp(){if(S.mode!=='online')return;const o=ONL.os;if(!o||o.g!==ONL.
  oppLock(sq.map(([id,st,uid,lv])=>({id,star:clamp(st|0,1,3),uid:1e6+(uid|0),lv:clamp(lv|0,1,3)})),{uid:1e6+(o.b[0]|0),code:CB[o.b[1]]?o.b[1]:'ch',score:clamp(o.b[2]|0,0,50),dice:[0,1,2,3,4].map(i=>clamp((Array.isArray(o.d)?o.d[i]:0)|0,1,6))},{sq:o.sq,b:o.b})}
 function onRoomPeers(){const nr=ONL.nr;if(!nr)return;const ps=nr.peers().filter(p=>p.kind==='viewer');const me=ps.find(p=>p.sameTab);const opp=ps.filter(p=>!p.sameTab).sort((a,b)=>a.peer<b.peer?-1:1)[0]||null;
  const had=ONL.opp;ONL.me=me;ONL.opp=opp;ONL.os=opp?opp.presence:null;
- if(opp&&!ONL.live&&me){ONL.live=true;ONL.host=me.peer<opp.peer;ONL.gNo=1;$('#onSheet').classList.add('hide');toast('Friend connected!');start('online');return}
- if(ONL.live&&had&&!opp)toast('Your friend disconnected');
+ if(ONL.live&&ONL.os&&ONL.os.ph==='quit'){if(!ONL.quit){ONL.quit=true;friendQuit()}return}
+ if(opp&&!ONL.live&&me){ONL.live=true;ONL.quit=false;ONL.host=me.peer<opp.peer;ONL.gNo=1;$('#onSheet').classList.add('hide');toast('Friend connected!');start('online');return}
+ if(ONL.live&&had&&!opp&&S.mode==='online'&&$('#end').classList.contains('hide'))toast('Lost the link to your friend. Tap the menu, top right, to try again.');
  checkOpp()}
 async function enterRoom(code){const room=await roomP;if(!room){lob('Online play is not available in this view.');return}
- lob(`Joining…`);try{if(ONL.nr){await ONL.nr.leave().catch(()=>{})}ONL.nr=await room.join('rc-'+code.toLowerCase());ONL.live=false;ONL.gNo=0;
+ lob(`Joining…`);try{if(ONL.nr){await ONL.nr.leave().catch(()=>{})}ONL.nr=await room.join('rc-'+code.toLowerCase());ONL.live=false;ONL.gNo=0;ONL.quit=false;ONL.st='';
+  if(typeof ONL.nr.onStatus==='function')ONL.nr.onStatus(onNetStatus);
   ONL.nr.onPeers(onRoomPeers);await ONL.nr.presence({g:0,r:0,ph:'lobby'});
   lob(`Room code<span class="code">${esc(code)}</span>Waiting for your friend to join…`)}catch(e){lob(esc((e&&e.message)||'Could not join the room. Try again.'))}}
 $('#onl').addEventListener('click',async()=>{ac();sfx.tap();$('#onSheet').classList.remove('hide');lob('Connecting…');const room=await roomP;
@@ -2303,6 +2358,34 @@ $('#code').addEventListener('keydown',e=>{if(e.key==='Enter')$('#jn').click()});
 $('#onBack').addEventListener('click',()=>{sfx.tap();$('#onSheet').classList.add('hide');if(ONL.nr&&!ONL.live){ONL.nr.leave().catch(()=>{});ONL.nr=null}});
 $('#modeSheet').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)hubAct(b.dataset.act)});
 $$('.sheet').forEach(s=>s.addEventListener('click',e=>{if(s.id==='onSheet')return;if(e.target===s||e.target.closest('[data-close]')){s.classList.add('hide');sfx.tap()}}));
+/* ---------- match menu (top right of the match screen) ---------- */
+function onNetStatus(v){const was=ONL.st;ONL.st=v;updMB();if(!ONL.live||S.mode!=='online'||!$('#end').classList.contains('hide'))return;
+ if(v==='reconnecting'&&was==='connected')toast('Connection dropped. Reconnecting…');
+ else if(v==='connected'&&(was==='reconnecting'||was==='lost'))toast('Reconnected');
+ else if(v==='lost')toast('Could not reach your friend. Tap the menu, top right, to try again.');
+ if(!$('#mSheet').classList.contains('hide'))menuBody()}
+function updMB(){const b=$('#mbtn');if(!b)return;const on=S&&S.mode==='online'&&ONL.live;b.classList.remove('on','rc','lost');
+ if(on)b.classList.add(ONL.st==='lost'?'lost':ONL.st==='reconnecting'?'rc':'on');
+ b.setAttribute('aria-label',on?'Match menu, '+(ONL.st==='lost'?'connection lost':ONL.st==='reconnecting'?'reconnecting':'connected'):'Match menu')}
+function menuBody(){const on=S.mode==='online',st=ONL.st||'connected',over=!$('#end').classList.contains('hide');
+ const net=on?`<div class="mnet ${st==='lost'?'lost':st==='reconnecting'?'rc':'on'}"><i></i><div><b>${st==='lost'?'Connection lost':st==='reconnecting'?'Reconnecting…':'Connected'}</b><div class="ts">${st==='lost'?'Your friend has not answered for two minutes. Their phone may be asleep or off line.':st==='reconnecting'?'Trying to reach '+esc(S.names.e)+'. The match carries on from where it stopped.':'Linked to '+esc(S.names.e)+'.'}</div></div></div>
+  <button class="${st==='connected'?'ghost wide':'btn grn'}" id="mRe">Reconnect now</button>`:'';
+ const leave=S.mode==='online'?['Leave the room','Your friend wins this match and the room closes.']:S.endless?['End the run','You keep the gold and gems from cleared waves.']:S.mode==='hot'?['Leave the match','Nobody wins this one.']:['Forfeit the match',S.ranked?'Counts as a ranked loss.':'Counts as a loss.'];
+ $('#mBody').innerHTML=`<div class="tt disp">Match menu</div>${net}
+  <button class="ghost wide" id="mSnd">${A.on?'Sound: on':'Sound: off'}</button>
+  ${over?'':`<button class="ghost wide" id="mLv">${leave[0]}</button><div class="ts mlv">${leave[1]}</div>`}
+  <button class="btn mt" data-close>Back to the match</button>`;
+ $('#mRe')&&$('#mRe').addEventListener('click',()=>{sfx.tap();if(ONL.nr&&typeof ONL.nr.reconnect==='function'){ONL.nr.reconnect()}else toast('Reconnecting is not available here');menuBody()});
+ $('#mSnd').addEventListener('click',()=>{$('#mute').click();menuBody()});
+ $('#mLv')&&$('#mLv').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.className='btn ruby';b.textContent='Tap again to '+leave[0].toLowerCase().replace(/^(forfeit|leave|end) /,(m,v)=>v+' ');sfx.tap();return}leaveMatch()})}
+function stopMatch(){cancelAnimationFrame(raf);S.left=true;S.phase='over';$('#mSheet').classList.add('hide')}
+function leaveMatch(){sfx.tap();if(S.mode==='online'){const nr=ONL.nr;stopMatch();if(nr){nr.presence({ph:'quit',g:ONL.gNo}).catch(()=>{});setTimeout(()=>nr.leave().catch(()=>{}),600)}
+  ONL.nr=null;ONL.live=false;ONL.opp=null;ONL.os=null;ONL.st='';updMB();$('#end').classList.add('hide');$('#title').classList.remove('hide');hub('home');toast('You left the room');return}
+ if(S.endless){stopMatch();endRun();return}
+ if(S.mode==='hot'){stopMatch();$('#title').classList.remove('hide');hub('home');return}
+ stopMatch();S.lives.p=0;showEnd(false)}
+function friendQuit(){if(S.mode!=='online'||S.left||!$('#end').classList.contains('hide'))return;stopMatch();S.lives.e=0;toast('Your friend left the match');showEnd(true)}
+$('#mbtn').addEventListener('click',()=>{ac();sfx.tap();menuBody();$('#mSheet').classList.remove('hide')});
 $('#mute').addEventListener('click',()=>{A.on=!A.on;const b=$('#mute');b.classList.toggle('off',!A.on);b.setAttribute('aria-pressed',A.on);b.setAttribute('aria-label',A.on?'Sound on':'Sound off');ac();sfx.tap()});
 const aro=new ResizeObserver(()=>{fit();FX.size()});aro.observe($('#arena'));
 newGame('ai');renderHUD();hub('home');
