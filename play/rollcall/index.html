@@ -920,6 +920,75 @@ body{background:#1f1850}
 .mnet>i{flex:none;width:12px;height:12px;margin-top:4px;border-radius:50%;box-shadow:0 0 0 2px #1a1440}
 .mnet.on>i{background:#58d68d}.mnet.rc>i{background:#ffbb2e;animation:mpul 1s ease-in-out infinite}.mnet.lost>i{background:#ff5066}
 @media (prefers-reduced-motion:reduce){.mbtn.rc i,.mnet.rc>i{animation:none}}
+/* ---- card finishes: foil at level 5, holographic at level 10. .fl sits behind the hero, .fs sweeps over it ---- */
+.fl,.fs{display:none;position:absolute;inset:0;pointer-events:none;border-radius:inherit;overflow:hidden}
+.fl{z-index:0}.fs{z-index:2}
+.foil .fl,.holo .fl,.foil .fs,.holo .fs{display:block}
+.pk-card .art{position:relative}.pk-card .art>div,.hero-top .show>div,.lv-card .lv-spr{z-index:1}.pk-card .art>div{position:relative}
+.foil .fl{background:repeating-linear-gradient(112deg,#fff0 0 9px,#ffffff1c 9px 10px,#fff0 10px 19px),linear-gradient(160deg,#ffffff66,#fff0 36%,#ffd98a4d 66%,#ffffff70)}
+.foil .fs{background:linear-gradient(112deg,#fff0 38%,#ffffffe0 48%,#ffe9a8a0 53%,#fff0 62%) 130% 0/260% 100% no-repeat;animation:foil 3.4s ease-in-out infinite}
+@keyframes foil{0%,35%{background-position:130% 0}75%,100%{background-position:-40% 0}}
+.holo .fl{background:linear-gradient(115deg,#ff5fa2,#ffd84a 20%,#7dffb0 40%,#5ff0ff 60%,#a98bff 80%,#ff5fa2) 0 0/300% 300%;opacity:.62;animation:holo 6s linear infinite}
+.holo .fl::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#fff 0 1.2px,#fff0 2px) 4px 6px/19px 23px,radial-gradient(circle,#fff 0 1px,#fff0 1.8px) 13px 15px/29px 17px;animation:twk 1.8s ease-in-out infinite}
+.holo .fl::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(112deg,#fff0 0 11px,#ffffff33 11px 12px,#fff0 12px 23px)}
+.holo .fs{background:linear-gradient(112deg,#fff0 34%,#ff9fd070 42%,#ffffffe6 49%,#9ff0ff70 56%,#fff0 64%) 130% 0/260% 100% no-repeat;animation:foil 2.8s ease-in-out infinite}
+@keyframes holo{to{background-position:300% 300%}}
+@keyframes twk{0%,100%{opacity:.95}50%{opacity:.3}}
+.hc.foil,.pk-card.foil,.card.foil{background:linear-gradient(#fff6d8,#f0c96a)}
+.hc.foil:not(.ind),.pk-card.foil{box-shadow:inset 0 0 0 2px #fffa,0 0 0 2.5px #7a4f12,0 5px 0 #7a4f12}
+.hc.holo,.pk-card.holo,.card.holo{background:linear-gradient(135deg,#ffe3f1,#e6f9ff 45%,#efe2ff 70%,#fff6cf)}
+.hc.holo:not(.ind),.pk-card.holo{box-shadow:inset 0 0 0 2px #fffc,0 0 0 2.5px #2a0d4a,0 5px 0 #2a0d4a,0 0 16px #c98bffaa}
+.hc.holo.ind{box-shadow:inset 0 0 0 2px #fffc,0 0 0 2.5px #17400c,0 0 0 5.5px #7be05a,0 5px 0 5px #17400c,0 0 18px 4px #c98bffaa}
+.hc.foil .cr{color:#8a5a1c}.hc.holo .cr{color:#6a2aa8}
+.hc.holo .art,.card.holo .art,.pk-card.holo .art,.hero-top .show.holo,.lv-card.holo{background:radial-gradient(90% 70% at 50% 82%,color-mix(in srgb,var(--c) 55%,#fff),color-mix(in srgb,var(--c) 70%,#2a0d4a) 68%,#1a0f3a)}
+.hero-top .show.foil{box-shadow:inset 0 0 0 2px #00000040,0 0 0 2.5px #7a4f12,0 0 0 5px #ffd84a}
+.hero-top .show.holo{box-shadow:inset 0 0 0 2px #00000040,0 0 0 2.5px #2a0d4a,0 0 0 5px #c98bff,0 0 18px #c98bff}
+.hero-top .fin{color:#ffe08a;font-weight:900}
+.lv-card{position:relative;width:214px;padding:14px 12px 0;border-radius:20px;overflow:hidden;background:radial-gradient(90% 70% at 50% 82%,color-mix(in srgb,var(--c) 70%,#fff),color-mix(in srgb,var(--c) 82%,#000) 72%,color-mix(in srgb,var(--c) 50%,#000));box-shadow:inset 0 0 0 2px #00000040,0 0 0 3px #7a4f12,0 0 0 7px #ffd84a,0 0 40px #ffd84a99;animation:pop .6s cubic-bezier(.3,1.7,.5,1)}
+.lv-card.holo{box-shadow:inset 0 0 0 2px #00000040,0 0 0 3px #2a0d4a,0 0 0 7px #c98bff,0 0 46px #5ff0ffaa}
+.lv-card .lv-spr{animation:none;margin:0 auto -4px}
+.lv-plate em{display:block;font-style:normal;font-weight:900;font-size:16px;color:#a8681c;margin:2px 0}
+#lvl.holo .lv-plate em{color:#6a2aa8}
+#lvl.holo{background:var(--planks),radial-gradient(70% 45% at 50% 40%,#c98bff,#3a55c9 60%,#28205b)}
+/* ---- round opener: the two infused heroes, split on the diagonal ---- */
+#wake{z-index:46;display:block;padding:0;background:#120e30;transition:opacity .26s}
+.wk{position:absolute;inset:0;overflow:hidden}
+.wk.p{--sc:#2f79d6;--gl:#5ff0ff;--hx:29%;--hy:30%;clip-path:polygon(0 0,66% 0,34% 100%,0 100%);animation:wkl .34s cubic-bezier(.2,1.1,.4,1) both}
+.wk.e{--sc:#c22b42;--gl:#ff8a98;--hx:71%;--hy:69%;clip-path:polygon(66% 0,100% 0,100% 100%,34% 100%);animation:wkr .34s cubic-bezier(.2,1.1,.4,1) both}
+@keyframes wkl{from{transform:translate(-100%,-12%)}}@keyframes wkr{from{transform:translate(100%,12%)}}
+.wk-bg{position:absolute;inset:0;background:radial-gradient(64% 36% at var(--hx) var(--hy),color-mix(in srgb,var(--c) 62%,#fff),color-mix(in srgb,var(--sc) 82%,#000) 62%,color-mix(in srgb,var(--sc) 38%,#000))}
+.wk-ln{position:absolute;inset:-20%;opacity:0;background:repeating-linear-gradient(118deg,#fff0 0 26px,#ffffff38 26px 29px,#fff0 29px 64px,#ffffff1f 64px 66px);transition:opacity .3s}
+.wk.go .wk-ln{opacity:.35;animation:wkln .5s linear infinite}.wk.go.t2 .wk-ln{opacity:.6;animation-duration:.36s}.wk.go.t3 .wk-ln{opacity:.95;animation-duration:.24s}
+@keyframes wkln{to{transform:translate(-66px,124px)}}.wk.e .wk-ln{animation-direction:reverse}
+.wk-h{position:absolute;left:var(--hx);top:var(--hy);width:min(50%,230px);aspect-ratio:112/136;transform:translate(-50%,-50%) scale(.72);filter:brightness(.25) saturate(.4);transition:filter .18s}
+.wk-h::before{content:"";position:absolute;left:12%;right:12%;bottom:4%;height:13%;border-radius:50%;background:#0007}
+.wk-h .spr{position:relative}
+.wk.go .wk-h{filter:none;animation:wkpop .5s cubic-bezier(.3,1.7,.5,1) both}
+.wk.go.on .wk-h{filter:drop-shadow(0 0 14px #ffe6a3) drop-shadow(0 0 4px #fff)}
+@keyframes wkpop{0%{transform:translate(-50%,-50%) scale(.72)}45%{transform:translate(-50%,-54%) scale(var(--hs,1.12))}100%{transform:translate(-50%,-50%) scale(1)}}
+.wk.t2{--hs:1.2}.wk.t3{--hs:1.32}
+.wk-tx{position:absolute;display:flex;flex-direction:column;gap:1px;width:43%;color:#fff;text-shadow:0 2px 0 #0009,0 0 14px #0008;opacity:0}
+.wk.p .wk-tx{left:4%;top:calc(var(--hy) + 17%);align-items:flex-start;text-align:left}
+.wk.e .wk-tx{right:4%;bottom:calc(100% - var(--hy) + 17%);align-items:flex-end;text-align:right}
+.wk.go .wk-tx{animation:wktx .38s cubic-bezier(.2,1.5,.4,1) .12s both}
+@keyframes wktx{from{opacity:0;transform:translateY(14px) scale(.7)}to{opacity:1;transform:none}}
+.wk-tx small{font-size:12.5px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:var(--gl);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk-tx b{font-size:clamp(24px,7.4vw,34px);line-height:1;color:#fff1d0}
+.wk.on .wk-tx b{color:#ffe08a;text-shadow:0 2px 0 #5a1608,0 0 18px #ffb23f}
+.wk-tx em{font-style:normal;font-size:clamp(34px,10.4vw,42px);white-space:nowrap;line-height:1;color:var(--gl);text-shadow:0 3px 0 #0009,0 0 16px var(--gl)}
+.wk.t2 .wk-tx em{font-size:clamp(40px,12.4vw,50px)}.wk.t3 .wk-tx em{font-size:clamp(46px,14.4vw,58px);color:#fff;animation:wkem .5s ease-in-out infinite alternate}
+@keyframes wkem{to{transform:scale(1.08) rotate(-3deg)}}
+.wk-tx span{font-size:13px;font-weight:800;opacity:.9}
+.wk-cut{position:absolute;inset:0;clip-path:polygon(65.2% 0,66.8% 0,34.8% 100%,33.2% 100%);background:linear-gradient(#fff,#ffe6a3);box-shadow:0 0 20px #fff;animation:fadein .3s .2s both}
+.wk-skip{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));text-align:center;font-size:11.5px;font-weight:800;color:#fff8;letter-spacing:.04em}
+#wake.solo .wk.p{clip-path:none;--hx:50%;--hy:38%}#wake.solo .wk-cut{display:none}
+#wake.solo .wk.p .wk-tx{left:10%;width:80%;align-items:center;text-align:center}
+#wake.out .wk.p{transition:transform .26s ease-in;transform:translate(-100%,-12%)}#wake.out .wk.e{transition:transform .26s ease-in;transform:translate(100%,12%)}#wake.out .wk-cut{opacity:0}
+/* ---- session start: everything waiting to be collected ---- */
+#rwSheet{z-index:52}
+#rwBody .ic svg,#rwBody .ic .die{width:34px;height:34px}
+#rwBody .ic .bdg{width:34px;height:38px}
+.rw-sum{display:flex;gap:8px;margin:0 0 12px}.rw-sum div{flex:1;padding:8px 4px;border-radius:12px;background:#0003;font-size:11.5px;font-weight:800;color:var(--ivory);text-align:center}.rw-sum b{display:block;font-size:19px;color:#ffe08a}
 </style></head><body>
 <div id="app">
 <div id="splash" aria-label="Loading Roll Call"><div class="sp-in"><div class="bigdice" id="bigdice"></div><div class="logo disp">Roll <span>Call</span></div><div class="sp-bar"><i></i></div><div class="sp-t">Shuffling the deck…</div></div></div>
@@ -1024,6 +1093,8 @@ body{background:#1f1850}
     <defs><linearGradient id="beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff3b0" stop-opacity=".85"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></linearGradient></defs></svg></button>
   <div class="pk-cards" id="pkC"></div><div class="pk-h" id="pkH">Tap to open</div><button class="btn nx" id="pkOk">Continue</button></div>
 <div class="ov hide" id="lvl"></div>
+<div class="ov hide" id="wake" aria-hidden="true"></div>
+<div class="sheet hide" id="rwSheet"><div class="bd" id="rwBody"></div></div>
 <div class="sheet hide" id="chest"><div class="bd" id="chestBody" style="text-align:center"></div></div>
 <div class="sheet hide" id="heroSheet"><div class="bd" id="heroBody"></div></div>
 <div class="sheet hide" id="mSheet"><div class="bd" id="mBody"></div></div>
@@ -1194,7 +1265,7 @@ function eyes(kind,col='#24121c',y=41,dx=9){const L=50-dx,R=50+dx;let n;
  return `<g class="eyes">${n}</g><g class="eyes-h">${st(`M${L-4} ${y-3.5} L${L+3} ${y} L${L-4} ${y+3.5} M${R+4} ${y-3.5} L${R-3} ${y} L${R+4} ${y+3.5}`,c2,2.7)}</g><g class="eyes-w">${st(`M${L-4.5} ${y+1.5} Q${L} ${y-5.5} ${L+4.5} ${y+1.5} M${R-4.5} ${y+1.5} Q${R} ${y-5.5} ${R+4.5} ${y+1.5}`,c2,2.7)}</g>`}
 const blush=(o=.55)=>`<ellipse cx="35.5" cy="47" rx="4" ry="2.4" fill="#ff7a8a" opacity="${o}"/><ellipse cx="64.5" cy="47" rx="4" ry="2.4" fill="#ff7a8a" opacity="${o}"/>`;
 const HEAD_SH='M73 38 A23 21 0 0 1 38.5 56.2 A31 27 0 0 0 73 38Z';
-const face=(skin)=>se(50,38,23,21,skin)+dk(HEAD_SH,.13)+lt('M33 31 Q36 22 46 19.5 Q38 25 36 33Z',.35);
+const FSK=new Set(),face=(skin)=>(FSK.add(String(skin).toLowerCase()),se(50,38,23,21,skin))+dk(HEAD_SH,.13)+lt('M33 31 Q36 22 46 19.5 Q38 25 36 33Z',.35);
 
 /* one entry per hero: the parts that make it that hero */
 const ART={
@@ -1308,7 +1379,16 @@ return{
  sexton:{t:ln('M53 76 Q58 82 62 77',G,1.4)+sc(53,76,1.8,G,{'stroke-width':1.2})+dot(46,70,1,'#8a93a3')+dot(46,78,1,'#8a93a3')},
  gambler:{t:sp('M56 68 l6 -1 l-1 5 l-5 1Z','#e0354c',{'stroke-width':1.4})+ln('M42 80 Q47 85 52 80',G,1.3)+dot(42,80,1.3,G)}
 }})();
-function P(id,full){const h=H[id],a=ART[id](h),sk=h.skin||'#f2c29b',w=a.w||15,sL=50-w,sR=50+w,s=a.s&&(full||a.s<1.2)?a.s:1;
+/* level 10 colour schemes: [main, cloth, cape]. recol() moves every shade of a hero's two base colours to the new pair and leaves skin, ink and metal alone */
+const ALT={knight:['#f2b93b','#7a1f2e','#8a1024'],archer:['#b9c6e6','#3a2a6e','#49399a'],bomber:['#39c8e0','#1a4a5a','#0e3a4a'],assassin:['#e0354c','#1a1014','#3a0d16'],cleric:['#7fe3d6','#f3ecff','#2f8f8a'],berserker:['#4a4660','#b01c2e','#22202e'],frost:['#f0f6ff','#7b4fd0','#49399a'],hexer:['#c77dff','#2a0d4a','#5a1f8a'],lancer:['#d08a4a','#5a1f2a','#7a431c'],pyro:['#5f8bff','#14245a','#1f2f8a'],golem:['#f2b13b','#6a3a12','#8a1024'],jinx:['#39e0a0','#0e3a2c','#124a2c'],deuce:['#f5ecd8','#8a1024','#c22b42'],trey:['#ff8fb0','#5a2a3a','#8a2a4a'],morrigan:['#e8eef5','#5a0f2a','#8a1024'],fife:['#7fb8ff','#5a2a6e','#3a55c9'],sexton:['#c9a24a','#17161c','#3a2a12'],gambler:['#ffcf3f','#16140f','#8a1024']};
+const RM={};
+const hsl=c=>{const r=parseInt(c.slice(1,3),16)/255,g=parseInt(c.slice(3,5),16)/255,b=parseInt(c.slice(5,7),16)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;let h=0,s=0;if(d){s=d/(1-Math.abs(2*l-1)||1);h=(mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4)*60}return[h,s,l]};
+const hslHex=(h,s,l)=>{h=((h%360)+360)%360;s=Math.max(0,Math.min(1,s));l=Math.max(0,Math.min(1,l));const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs(h/60%2-1)),m=l-c/2,v=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];return'#'+v.map(q=>Math.round((q+m)*255).toString(16).padStart(2,'0')).join('')};
+function recol(svg,id){const h=H[id],al=ALT[id],A=hsl(h.color),B=hsl(h.cloth),A2=hsl(al[0]),B2=hsl(al[1]),sk=(h.skin||'#f2c29b').toLowerCase(),memo=RM[id]||(RM[id]={}),sd=(a,b)=>((a-b+540)%360)-180;
+ const near=(x,P,q)=>P[1]>.2?x[1]>.15&&Math.abs(sd(x[0],P[0]))<q:x[1]<.3&&Math.abs(x[2]-P[2])<.16;
+ const map=(x,P,Q)=>hslHex(Q[0]+(P[1]>.2&&Q[1]>.2?sd(x[0],P[0])*.6:0),Q[1]*(P[1]>.2?Math.min(1.3,x[1]/P[1]):1),x[2]+(Q[2]-P[2])*.8);
+ return svg.replace(/#[0-9a-fA-F]{6}\b/g,c=>{const k=c.toLowerCase();if(memo[k])return memo[k];let o=k;if(k!==sk&&k!==INK&&!FSK.has(k)){const x=hsl(k);if(near(x,A,32))o=map(x,A,A2);else if(near(x,B,24))o=map(x,B,B2)}return memo[k]=o})}
+function P(id,full,lv){const h=H[id],hl=lv>=10&&!!ALT[id],a=ART[id](h),sk=h.skin||'#f2c29b',w=a.w||15,sL=50-w,sR=50+w,s=a.s&&(full||a.s<1.2)?a.s:1;
  /* arms are two segments with a real elbow. Ink and fill live in twin .fa groups that move together, so the joint stays seamless at any angle */
  const arm=(o,sx)=>{if(!o)return'';const[hx,hy]=o.hand,col=o.col||a.sleeve||h.cloth,aw=o.w||7,out=sx<50?-1:1,ex=+((sx+hx)/2+out*(o.bend?7:3)).toFixed(1),ey=+((66+hy)/2+(o.bend?5:2)).toFixed(1),bare=col===sk,
    hand=o.item&&/class="o" cx="0" cy="0" r="8.5"/.test(o.item)?'':sc(hx,hy,5.4,o.col&&o.col!==col?o.col:sk)+`<path d="M${hx-3.4} ${hy-1.6} A4 4 0 0 1 ${hx+.4} ${hy-4.2}" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".5"/>`,
@@ -1318,7 +1398,10 @@ function P(id,full){const h=H[id],a=ART[id](h),sk=h.skin||'#f2c29b',w=a.w||15,sL
  const boot=(x,d)=>st(`M${x-d*.6} 96.5 L${x-d*.4} 100.5`,'#1a0820',7.5,{opacity:.2,'stroke-linecap':'butt'})+sp(`M${x-6.5} 101.5 Q${x-7.5} 109.6 ${x} 109.6 Q${x+7.5} 109.6 ${x+6.5} 101.5 Q${x} 99.4 ${x-6.5} 101.5Z`.replace(/NaN/g,'0'),a.boot)+`<path d="M${x-5.2+d*1.2} 104 Q${x-4.4+d*1.2} 102.2 ${x-1+d*1.2} 102" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".4"/><path d="M${x-5.6} 107.4 Q${x} 109.4 ${x+5.6} 107.4" fill="none" stroke="#1a0820" stroke-width="1.4" stroke-linecap="round" opacity=".35"/>`;
  const legs=a.robe?`<g class="leg l" style="transform-origin:43px 98px">${se(43,105.5,6.5,4,a.boot)}</g><g class="leg r" style="transform-origin:57px 98px">${se(57,105.5,6.5,4,a.boot)}</g>`
   :`<g class="leg l" style="transform-origin:${50-w*.45}px 88px">${limb(`M${50-w*.45} 88 L${50-w*.5} 101`,a.leg,7.5)}${boot(50-w*.5-1,-1)}</g><g class="leg r" style="transform-origin:${50+w*.45}px 88px">${limb(`M${50+w*.45} 88 L${50+w*.5} 101`,a.leg,7.5)}${boot(50+w*.5+1,1)}</g>`;
- const body=`<g${s!==1?` transform="translate(50 108) scale(${s}) translate(-50 -108)"`:''}><g class="rig">${legs}<g class="up">${a.bk?`<g class="bk">${a.bk}</g>`:''}<g class="arm b" style="transform-origin:${sL}px 66px">${arm(a.armB,sL)}</g><g class="torso">${a.torso}${(DT[id]&&DT[id].t)||''}${a.armF||a.armB?`<ellipse cx="50" cy="61.5" rx="${(w*.86).toFixed(1)}" ry="3.8" fill="#1a0820" opacity=".2"/>`:''}</g><g class="head">${a.hb||''}${a.head}${(DT[id]&&DT[id].h)||''}</g><g class="arm f" style="transform-origin:${sR}px 66px">${arm(a.armF,sR)}</g></g></g></g>`;
+ let body=`<g${s!==1?` transform="translate(50 108) scale(${s}) translate(-50 -108)"`:''}><g class="rig">${legs}<g class="up">${hl?'<!--XB-->':''}${a.bk?`<g class="bk">${a.bk}</g>`:''}<g class="arm b" style="transform-origin:${sL}px 66px">${arm(a.armB,sL)}</g><g class="torso">${a.torso}${(DT[id]&&DT[id].t)||''}${a.armF||a.armB?`<ellipse cx="50" cy="61.5" rx="${(w*.86).toFixed(1)}" ry="3.8" fill="#1a0820" opacity=".2"/>`:''}${hl?'<!--XT-->':''}</g><g class="head">${a.hb||''}${a.head}${(DT[id]&&DT[id].h)||''}</g><g class="arm f" style="transform-origin:${sR}px 66px">${arm(a.armF,sR)}</g></g></g></g>`;
+ if(hl){const cp=ALT[id][2],gd='#ffd84a';
+  body=recol(body,id).replace('<!--XB-->',sp(`M${sL+1} 63 Q${sL-12} 84 ${sL-8} 103 Q50 110 ${sR+8} 103 Q${sR+12} 84 ${sR-1} 63Z`,cp)+`<path d="M${sL-8} 103 Q50 110 ${sR+8} 103" fill="none" stroke="${gd}" stroke-width="2.6" stroke-linecap="round"/><path d="M${sL-6} 96 Q50 103 ${sR+6} 96" fill="none" stroke="${gd}" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>`)
+   .replace('<!--XT-->',sp(`M${sL-4} 67 Q${sL-4} 58.5 ${sL+6} 59.5 L${sL+5} 67Z`,gd,{'stroke-width':1.6})+sp(`M${sR+4} 67 Q${sR+4} 58.5 ${sR-6} 59.5 L${sR-5} 67Z`,gd,{'stroke-width':1.6})+`<path d="M50 66.5 l3.6 4.2 -3.6 5.4 -3.6 -5.4Z" fill="#5ff0ff" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/><path d="M48.4 70.2 l1.6 -2" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/><path d="M${sL+3} 88 Q50 93 ${sR-3} 88" fill="none" stroke="${gd}" stroke-width="1.6" stroke-linecap="round"/>`)}
  return full?`<svg viewBox="-6 -16 112 136" class="spr" aria-hidden="true">${body}</svg>`:`<svg viewBox="17 5 66 66" class="spr por" aria-hidden="true">${body}</svg>`}
 
 /* ---------- monsters for Endless: same skeleton as the heroes, so they share the animations ---------- */
@@ -1485,7 +1568,9 @@ function fxDeath(x,y,col){FX.z=Math.max(.5,Math.min(1.1,CS/100));FX.spray(x,y,{n
 function fxLand(x,y,col){FX.ring(x,y,{r1:34,sq:.4,col:'#fff1d0',w:4,life:.35});FX.spray(x,y,{n:10,col:['#d9ccb0','#fff1d0'],sh:'smoke',sp:[50,150],flat:.35,life:[.3,.55],sz:[3,6],grow:.9,fade:1,al:.6});FX.spray(x,y-8,{n:6,col,sh:'streak',dir:-Math.PI/2,arc:2.2,sp:[90,220],life:[.2,.36],sz:[1.6,2.6],add:1})}
 function fxCharge(x,y,col='#5ff0ff',gold){FX.flash(x,y,70,col,.4);FX.ring(x,y+16,{r1:58,sq:.42,col,w:6,life:.5});FX.ring(x,y+16,{r1:38,sq:.42,col:'#fff',w:3,life:.4,delay:.08});FX.spray(x,y,{n:22,col:[col,'#fff'],sh:'streak',sp:[160,460],life:[.2,.45],sz:[1.8,3.2],add:1});FX.spray(x,y+10,{n:14,col:[col,'#fff'],sh:'glow',dir:-Math.PI/2,arc:.9,sp:[40,170],life:[.5,1],sz:[2.5,5],add:1,jx:40,fade:1,stag:.25});if(gold){FX.pillar(x,y+18,'#ffe6a3',170,40);FX.spray(x,y-10,{n:8,col:['#ffd84a','#fff6c8'],sh:'star',sp:[80,220],life:[.5,.8],sz:[5,8],spin:10,g:160,add:1})}}
 
-function newGame(mode='ai',ranked=false,endless=false){const ai=mode==='ai'&&SV?ARENAS[arenaIdx()]:null,rv=ranked&&ai?mkRival():null;S={ranked:!!rv,rk:rv,rr:mode==='ai'?1:0,aiSkill:rv?Math.max(0,Math.min(1,(rv.rr-RK0)/900)):ai?arenaIdx()*.2:0,botDeck:rv?shuffle([...START,...ARENAS.slice(0,Math.min(4,1+Math.floor((rv.rr-RK0)/180))).flatMap(a=>a.un)]).slice(0,6):ai?shuffle(pool()).slice(0,6):IDS,botLv:rv?rv.lv:ai?[1,1,2,3,3][arenaIdx()]:1,mode,names:mode==='ai'?{p:myName(),e:rv?rv.n:ai?ai.bots[Math.floor(Math.random()*ai.bots.length)]:'Baron Vex'}:mode==='hot'?{p:'Player 1',e:'Player 2'}:{p:'You',e:'Friend'},hostFirst:false,swapped:false,turn:0,round:0,lives:{p:3,e:3},sq:{p:[],e:[]},used:{p:new Set(),e:new Set()},lost:{p:false,e:false},boost:{p:null,e:null},phase:'idle',st:{won:0,best:0,bestN:'',fives:0}};if(endless&&ai){S.endless=true;S.end={fallen:[],field:new Set(),mul:1,gold:0,gems:0,cleared:0};S.names.e='The Horde';S.botLv=1}}
+/* a rival's six: random for beginners; sharper rivals keep both rows covered and favour stronger heroes */
+function aiDeck(pl,sk){let d=shuffle(pl);if(sk>=.4){d=d.map(id=>({id,v:hPow(id)*(1+(Math.random()-.5)*(2.2-1.6*sk))})).sort((a,b)=>b.v-a.v).map(x=>x.id);const six=d.slice(0,6),rest=d.slice(6),cnt=r=>six.filter(id=>(H[id].range==='melee')===r).length;[true,false].forEach(r=>{while(cnt(r)<2){const add=rest.findIndex(id=>(H[id].range==='melee')===r);if(add<0)break;let out=-1;for(let i=5;i>=0;i--)if((H[six[i]].range==='melee')!==r){out=i;break}if(out<0)break;six[out]=rest.splice(add,1)[0]}});return six}return d.slice(0,6)}
+function newGame(mode='ai',ranked=false,endless=false){const ai=mode==='ai'&&SV?ARENAS[arenaIdx()]:null,rv=ranked&&ai?mkRival():null;S={ranked:!!rv,rk:rv,rr:mode==='ai'?1:0,aiSkill:rv?Math.max(0,Math.min(1,.35+(rv.rr-RK0)/500)):ai?Math.min(1,.15+SV.tr/600):0,botDeck:rv?aiDeck([...START,...ARENAS.slice(0,Math.min(4,1+Math.floor((rv.rr-RK0)/180))).flatMap(a=>a.un)],Math.max(0,Math.min(1,.35+(rv.rr-RK0)/500))):ai?aiDeck(pool(),Math.min(1,.15+SV.tr/600)):IDS,botLv:rv?rv.lv:ai?(()=>{const a=arenaIdx(),x=a===4?Math.min(3,Math.floor((SV.tr-950)/250)):0;return botLvFor([1,1,2,3,4][a]+x,[2,1,1,0,0][a]-x)})():1,mode,names:mode==='ai'?{p:myName(),e:rv?rv.n:ai?ai.bots[Math.floor(Math.random()*ai.bots.length)]:'Baron Vex'}:mode==='hot'?{p:'Player 1',e:'Player 2'}:{p:'You',e:'Friend'},hostFirst:false,swapped:false,turn:0,round:0,lives:{p:3,e:3},sq:{p:[],e:[]},used:{p:new Set(),e:new Set()},lost:{p:false,e:false},boost:{p:null,e:null},phase:'idle',st:{won:0,best:0,bestN:'',fives:0}};if(endless&&ai){S.endless=true;S.end={fallen:[],field:new Set(),mul:1,gold:0,gems:0,cleared:0};S.names.e='The Horde';S.botLv=1}}
 const LM=[0,1,1.6,2.5],base=()=>S.showdown?2:3;
 function applyCard(side,id,t){const sq=S.sq[side],reps=S.showdown?2:1;let m=sq.find(x=>x.id===id);const from=m?CNT[m.star]:0;
  if(!m){if(sq.length>=CAP)return null;m={id,star:1,lv:S.showdown?2:1,uid:uidN++};sq.push(m);if(S.endless&&side==='p')S.end.field.add(id)}
@@ -1528,7 +1613,7 @@ const barTop=id=>(-.752+(108-(108-TOPY[id])*(SCL[id]||1)+16)/136*1.214-.075).toF
 function refreshBoard(popUid,popFrom=0){const L={p:layout('p'),e:layout('e')};S.lay=L;fit();
  U=((S.mode==='online'&&ONL.host)?['p','e']:['e','p']).flatMap(sd=>L[sd].map(p=>mkUnit(sd,p)));const box=$('#units');box.innerHTML='';
  U.forEach(u=>{const d=document.createElement('div');d.className=`u ${u.side}${u.boosted?' boosted':''}${u.skill?' skilled':''}${u.uid===popUid&&u.k>=popFrom?(popFrom?' pop':' drop'):S.dropE&&u.side==='e'?' drop':''}${u.h.boss?' boss':''}`;d.style.left=u.x+'%';d.style.top=vy(u.y)+'%';d.style.zIndex=10+Math.round(u.y);d.style.setProperty('--dl',-((performance.now()/1000+(u.uid*.37+u.k*.53+(u.side==='p'?0:.9)))%3.4).toFixed(2)+'s');d.style.setProperty('--bt',barTop(u.id));
-  d.innerHTML=`<div class="in"><div class="aura"></div><div class="base"></div><div class="chip">${P(u.id,1)}</div><div class="frost"></div><div class="bub"></div>${u.lv>1?`<div class="st">${'★'.repeat(u.lv)}</div>`:''}<div class="bar"><i></i><b></b></div></div>${u.skill&&u.k===0?`<div class="tagk">${u.h.skill}</div>`:''}`;
+  d.innerHTML=`<div class="in"><div class="aura"></div><div class="base"></div><div class="chip">${P(u.id,1,uLv(u.side,u.id))}</div><div class="frost"></div><div class="bub"></div>${u.lv>1?`<div class="st">${'★'.repeat(u.lv)}</div>`:''}<div class="bar"><i></i><b></b></div></div>${u.skill&&u.k===0?`<div class="tagk">${u.h.skill}</div>`:''}`;
   const q=x=>d.querySelector(x);u.el=d;u.inn=q('.in');u.chip=q('.chip');u.hb=q('.bar i');u.sb=q('.bar b');u.pt=rigOf(d);d.addEventListener('click',()=>onUnitTap(u));box.appendChild(d)});
  if(S.endless)updateBars();if(S.phase==='infuse')markPick()}
 function land(side,uid,from,label){setTimeout(()=>{const us=U.filter(u=>u.side===side&&u.uid===uid&&u.k>=from);us.forEach(u=>{const[x,y]=apos(u);fxLand(x,y+CS*.36,side==='p'?'#9fd6ff':'#ff9aa6')});if(us.length){sfx.thud();shake(4);vib(12);const f=U.find(u=>u.side===side&&u.uid===uid);if(label&&f)float(f,label,'sk')}},from?120:430)}
@@ -1662,7 +1747,7 @@ function cheer(p,id,delay=0){playSet(p,(HA[id]&&HA[id].win)||HOP,true,1,delay)}
 /* start the dance on every sprite inside a container; spans carry data-h="heroId" */
 function cheerIn(root){root.querySelectorAll('[data-h]').forEach((el,i)=>cheer(rigOf(el),el.dataset.h,-i*130))}
 /* a short signature effect when a hero's skill wakes */
-function fxWake(id,x,y){const c=CS,up=-Math.PI/2,S_=(o)=>FX.spray(x,y,o);
+function fxWake(id,x,y,c=CS){const up=-Math.PI/2,S_=(o)=>FX.spray(x,y,o);
  switch(id){
  case'knight':FX.ring(x,y,{r1:c*.9,col:'#bfe6ff',w:6,life:.5});FX.ring(x,y,{r1:c*.6,col:'#ffe6a3',w:4,life:.4,delay:.1});S_({n:8,col:['#bfe6ff','#ffffff'],sh:'star',sp:[60,160],life:[.4,.7],sz:[3,6],add:1,spin:8});break;
  case'archer':for(let i=-2;i<=2;i++)FX.proj([x,y-c*.2],[x+i*c*.45,y-c*1.5],'arrow',.3);break;
@@ -1715,7 +1800,7 @@ function aiVal(o){const h=H[o.id],sq=S.sq.e,foe=S.sq.p,n=sq.length,mel=sq.filter
  else{const m=sq.find(x=>x.id===o.id),reps=S.showdown?2:1,to=Math.min(3,m.lv+reps);v=hPow(o.id)*(LM[to]-LM[m.lv])*(n>=4?1.2:.9);if(S.boostHist&&S.boostHist[m.uid])v*=1.15}
  return v}
 function aiPick(){const o=offerFor('e');if(!o.length){S.aiPk.push(-1);return}const sk=S.aiSkill||0;let pk;
- if(Math.random()<.3+.7*sk)pk=o.map(x=>({x,v:aiVal(x)*(1+(Math.random()-.5)*.3*(1-sk))})).sort((a,b)=>b.v-a.v)[0].x;
+ if(Math.random()<.35+.75*sk)pk=o.map(x=>({x,v:aiVal(x)*(1+(Math.random()-.5)*.3*(1-sk))})).sort((a,b)=>b.v-a.v)[0].x;
  else{const up=o.filter(x=>x.t!=='new');pk=up.length&&Math.random()<.5?up[0]:o[Math.floor(Math.random()*o.length)]}
  S.aiPk.push(enc(pk))}
 function revealOpp(v){if(v<0)return;const id=IDS[v%100];if(!id)return;const sq=S.sq.e,m=sq.find(x=>x.id===id),t=v>=100?'lv':m?'x2':'new';
@@ -1735,7 +1820,7 @@ function renderDraft(){const full=S.sq.p.length>=CAP,reps=S.showdown?2:1;
  <div class="cards">${S.offer.map((o,i)=>{if(o.t==='mend')return`<div class="card lv mend" role="button" tabindex="0" data-i="${i}" aria-label="Patch up the squad" style="--c:#3aa86a;--d:${i*80}ms"><span class="tag up">Rest</span><div class="art"><div class="cp"><svg viewBox="0 0 48 48" class="mnd"><path d="M24 42 C6 30 4 18 10 12 C16 6 22 9 24 14 C26 9 32 6 38 12 C44 18 42 30 24 42Z" fill="#ff6b81" stroke="#24121c" stroke-width="3" stroke-linejoin="round"/><path d="M21 17 h6 v6 h6 v6 h-6 v6 h-6 v-6 h-6 v-6 h6Z" fill="#fff7e6"/></svg></div></div><div class="cn disp">Patch up</div><div class="cr">Squad heals ${MEND*100}%</div><div class="csk">No new recruit</div></div>`;const id=o.id,h=H[id],m=S.sq.p.find(x=>x.id===id);
   const tag=o.t==='new'?(S.showdown?'New ★★':'New'):o.t==='x2'?'×'+CNT[Math.min(3,m.star+reps)]/CNT[m.star]:'Upgrade',
    line=o.t==='new'?h.role:o.t==='x2'?`${CNT[m.star]} → ${CNT[Math.min(3,m.star+reps)]} on the field`:`${'★'.repeat(m.lv)} to ${'★'.repeat(Math.min(3,m.lv+reps))}`;
-  return`<div class="card ${o.t}" role="button" tabindex="0" data-i="${i}" aria-label="${o.t==='new'?'Recruit':'Upgrade'} ${h.name}" style="--c:${h.color};--d:${i*80}ms"><span class="tag${o.t==='new'?'':' up'}">${tag}</span><button class="inf" aria-label="About ${h.name}">i</button><div class="art"><div class="cp">${P(id,1)}</div></div><div class="cn disp">${h.name}</div><div class="cr">${line}</div><div class="cc">${mdIcon}${CB[h.aff].s}</div><div class="csk">${h.skill}</div></div>`}).join('')}</div>
+  const cl=uLv('p',id);return`<div class="card ${o.t}${tcl(cl)}" role="button" tabindex="0" data-i="${i}" aria-label="${o.t==='new'?'Recruit':'Upgrade'} ${h.name}" style="--c:${hcol(id,cl)};--d:${i*80}ms"><span class="tag${o.t==='new'?'':' up'}">${tag}</span><button class="inf" aria-label="About ${h.name}">i</button><div class="art"><div class="cp">${P(id,1,cl)}</div>${FL}</div><div class="cn disp">${h.name}</div><div class="cr">${line}</div><div class="cc">${mdIcon}${CB[h.aff].s}</div><div class="csk">${h.skill}</div></div>`}).join('')}</div>
  ${S.mode==='ai'&&S.rr>0&&S.offer.length?`<button class="ghost wide mt" id="rrl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.200"/><path d="M20 4.500V11h-6.500"/></svg>Deal three new cards (${S.endless?S.rr+' left':'once a match'})</button>`:S.mode==='hot'||S.round>1||S.endless?'':`<div class="ts mt">${esc(S.names.e)} picks at the same time.</div>`}`);
  {const rb=$('#rrl');if(rb)rb.addEventListener('click',()=>{if(S.busy||S.phase!=='draft'||S.rr<=0)return;S.rr--;sfx.card();vib(12);S.offer=offerFor('p',S.offer.map(o=>o.id));renderDraft()})}
  $$('.card').forEach(c=>{const i=+c.dataset.i,id=S.offer[i].id,go=e=>{if(H[id]&&e.target.closest('.inf')){const m=S.sq.p.find(x=>x.id===id);heroSheet(id,m?m.star:1,'p',m?m.lv:1);return}recruit(i)};c.addEventListener('click',go);c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(e)}})})}
@@ -1795,7 +1880,7 @@ function aiBest(d){let best={c:'ch',s:score('ch',d),u:0,tgt:null};best.u=bp({cod
   for(const m of S.sq.e)if(H[m.id].aff===c){const x=(AIW[m.id]||40)*(m.id==='fife'||m.id==='cleric'?Math.min(1.3,S.sq.e.length/3.5):1)*(.8+.2*LM[m.lv]);if(x>w){w=x;tgt=m}}
   u+=w;if(u>best.u)best={c,s:sc,u,tgt}}
  return best}
-function aiHoldSmart(d,left){let bestM=31,bestE=aiBest(d).u;const K=left>1?26:34;
+function aiHoldSmart(d,left){let bestM=31,bestE=aiBest(d).u;const hi=(S.aiSkill||0)>=.8,K=(left>1?26:34)+(hi?22:0);
  for(let mask=0;mask<31;mask++){let e=0;for(let k=0;k<K;k++){const r=d.map((v,i)=>mask>>i&1?v:r6());let u=aiBest(r).u;
    if(left>1){const n=[0,0,0,0,0,0,0];r.forEach(v=>n[v]++);const mx=Math.max(...n),v=n.lastIndexOf(mx),r2=r.map(x=>x===v?x:r6());u=Math.max(u,aiBest(r2).u*.9+u*.1)}e+=u}
   e/=K;if(e>bestE+.5){bestE=e;bestM=mask}}
@@ -1804,7 +1889,7 @@ function aiHoldBasic(d){const n=[0,0,0,0,0,0,0];d.forEach(v=>n[v]++);const mx=Ma
  const uq=[...new Set(d)].sort((a,b)=>a-b);let run=[uq[0]],best=[uq[0]];for(let k=1;k<uq.length;k++){run=uq[k]===uq[k-1]+1?[...run,uq[k]]:[uq[k]];if(run.length>best.length)best=run}
  if((!S.used.e.has('ls')||!S.used.e.has('ss'))&&mx<3&&best.length>=3){const keep=new Set(best),seen=new Set();return d.map(v=>{if(keep.has(v)&&!seen.has(v)){seen.add(v);return true}return false})}
  const v=n.lastIndexOf(mx);return d.map(x=>x===v)}
-function aiPlan(){let d=[0,0,0,0,0].map(r6);const sk=S.aiSkill||0,smart=Math.random()<.25+.75*sk,rolls=3+(hasLou('e')?1:0),steps=[{dice:d.slice(),held:[false,false,false,false,false],left:rolls-1}];
+function aiPlan(){let d=[0,0,0,0,0].map(r6);const sk=S.aiSkill||0,smart=Math.random()<.3+.8*sk,rolls=3+(hasLou('e')?1:0),steps=[{dice:d.slice(),held:[false,false,false,false,false],left:rolls-1}];
  for(let r=1;r<rolls;r++){const mask=smart?aiHoldSmart(d,rolls-r):aiHoldBasic(d);if(!mask)break;d=d.map((v,i)=>mask[i]?v:r6());steps.push({dice:d.slice(),held:mask,left:rolls-1-r})}
  let pick,tgt;
  if(smart){const b=aiBest(d);pick={c:b.c,s:b.s};tgt=b.tgt}
@@ -1833,7 +1918,28 @@ const foes=u=>U.filter(v=>v.alive&&v.side!==u.side),allies=u=>U.filter(v=>v.aliv
 const later=(dt,f)=>Q.push({t:T+dt,f});
 function frontTarget(u){const f=foes(u),fr=f.filter(v=>v.row==='f'),pool=fr.length?fr:f;return pool.sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0]}
 let acc=0;const STEP=1/60;
-function startBattle(){S.phase='battle';rng=S.mode==='online'||S.mode==='code'?mulberry(S.seed):Math.random;acc=0;refreshBoard();U.forEach(u=>{if(u.h.range!=='melee')return;const ny=u.side==='p'?Math.min(u.y,59):Math.max(u.y,41);if(ny!==u.y){u.y=ny;u.el.style.transition='top .55s ease-in';u.el.style.top=vy(ny)+'%';u.el.style.zIndex=10+Math.round(ny);u.el.classList.add('walk');setTimeout(()=>u.el.classList.remove('walk'),560)}});banner('Fight!','','bad');hs=0;setTimeout(measure,0);sfx.horn();vib(40);T=0;Q=[];
+/* full-screen opener before the brawl: your infused hero on the left of the diagonal, the rival's on the right.
+   Effects grow with the boost (t1 under 30%, t2 under 60%, t3 above) and a woken skill adds its signature effect. Whole thing is under 3 seconds; a tap skips it. */
+function startBattle(){if(S.phase==='intro'||S.phase==='battle')return;const fb=$('#fight');if(fb)fb.disabled=true;
+ const I=['p','e'].map(s=>{const b=S.boost[s],m=b&&S.sq[s].find(x=>x.uid===b.uid);if(!m||H[m.id].mon)return null;const h=H[m.id],pc=bp(b);return{s,b,m,h,pc,on:b.code===h.aff,k:Math.max(.12,Math.min(1,pc/90)),t:pc>=60?3:pc>=30?2:1,lv:uLv(s,m.id)}}).filter(Boolean);
+ if(!I.length||NOMO)return beginBattle();
+ const el=$('#wake'),g=S,solo=I.length<2,T0=solo?300:320,GAP=640,END=solo?1900:2450;let over=false;S.phase='intro';
+ el.className='ov'+(solo?' solo':'');el.innerHTML=I.map(i=>`<div class="wk ${i.s} t${i.t}${i.on?' on':''}" style="--c:${hcol(i.m.id,i.lv)}"><div class="wk-bg"></div><div class="wk-ln"></div><div class="wk-h">${P(i.m.id,1,i.lv)}</div><div class="wk-tx"><small>${esc(S.names[i.s])}</small><b class="disp">${i.on?i.h.skill+'!':i.h.name}</b><em class="disp">+${i.pc}%</em><span>${i.on?i.h.name+' · ':''}${CB[i.b.code].n}</span></div></div>`).join('')+'<div class="wk-cut"></div><div class="wk-skip">Tap to skip</div>';
+ sfx.swish();FX.z=1;FX.load=1;
+ const fire=i=>{if(over||S!==g)return;const w=el.querySelector('.wk.'+i.s),hE=w.querySelector('.wk-h');w.classList.add('go');const a=$('#app').getBoundingClientRect(),r=w.getBoundingClientRect(),hx=parseFloat(getComputedStyle(w).getPropertyValue('--hx'))/100,hy=parseFloat(getComputedStyle(w).getPropertyValue('--hy'))/100,x=a.width*hx,y=a.height*hy,c=hE.offsetWidth*.5,col=i.s==='p'?'#5ff0ff':'#ff8a98',k=i.k,up=-Math.PI/2;
+  FX.z=1;FX.flash(x,y,c*(1.1+k),col,.3+.35*k);FX.ring(x,y+c*.7,{r1:c*(1+.9*k),sq:.42,col,w:5+5*k,life:.55});if(i.t>1)FX.ring(x,y+c*.7,{r1:c*(.7+.6*k),sq:.42,col:'#fff',w:3+2*k,life:.45,delay:.1});if(i.t>2)FX.ring(x,y,{r1:c*2.6,col,w:9,life:.6,delay:.16});
+  FX.spray(x,y,{n:Math.round(12+44*k),col:[col,'#fff'],sh:'streak',sp:[200,420+560*k],life:[.25,.6],sz:[2,3+2.4*k],add:1});
+  FX.spray(x,y+c*.5,{n:Math.round(8+26*k),col:[col,'#fff'],sh:'glow',dir:up,arc:.9,sp:[60,260],life:[.6,1.2],sz:[3,6+2*k],add:1,jx:c*1.4,fade:1,stag:.4});
+  if(i.t>2||i.on)FX.pillar(x,y+c*.9,i.on?'#ffe6a3':col,c*(2.6+1.6*k),c*(.7+.5*k));
+  if(i.t>2)FX.spray(x,y,{n:16,col:['#ffd84a','#fff6c8'],sh:'star',sp:[120,420],life:[.6,1.1],sz:[5,9],spin:10,g:240,add:1});
+  if(i.on){setTimeout(()=>{if(!over&&S===g)fxWake(i.m.id,x,y,c*.9)},200);setTimeout(()=>{if(!over&&S===g){FX.spray(x,y-c*.4,{n:10,col:['#ffd84a','#fff6c8'],sh:'star',sp:[80,260],life:[.5,.9],sz:[5,8],spin:10,g:160,add:1})}},420)}
+  {const pt=rigOf(hE),st=i.on?'wake':'cast2',kf=(HA[i.m.id]&&HA[i.m.id][st])||AK[st]||AK[AST[i.m.id]];playSet(pt,kf,false,.85)}
+  el.animate([{transform:'none'},{transform:`translate(${4+9*k}px,${-2-4*k}px)`},{transform:`translate(${-3-8*k}px,${2+4*k}px)`},{transform:`translate(${2+4*k}px,1px)`},{transform:'none'}],{duration:260+120*k});
+  i.on?sfx.infuse():sfx.pick();if(i.t>2){sfx.boom();vib([20,30,40])}else if(i.t>1){sfx.thud();vib(25)}else vib(12)};
+ I.forEach((i,n)=>setTimeout(()=>fire(i),T0+n*GAP));
+ const fin=()=>{if(over)return;over=true;el.removeEventListener('click',fin);el.classList.add('out');setTimeout(()=>{el.classList.add('hide');el.classList.remove('out');setTimeout(()=>{if(el.classList.contains('hide'))el.innerHTML=''},300);if(S!==g||S.left||S.phase!=='intro')return;beginBattle()},240)};
+ el.classList.remove('hide');el.addEventListener('click',fin);setTimeout(fin,END)}
+function beginBattle(){S.phase='battle';rng=S.mode==='online'||S.mode==='code'?mulberry(S.seed):Math.random;acc=0;refreshBoard();U.forEach(u=>{if(u.h.range!=='melee')return;const ny=u.side==='p'?Math.min(u.y,59):Math.max(u.y,41);if(ny!==u.y){u.y=ny;u.el.style.transition='top .55s ease-in';u.el.style.top=vy(ny)+'%';u.el.style.zIndex=10+Math.round(ny);u.el.classList.add('walk');setTimeout(()=>u.el.classList.remove('walk'),560)}});banner('Fight!','','bad');hs=0;setTimeout(measure,0);sfx.horn();vib(40);T=0;Q=[];
  tray(`<div class="th"><div><div class="tt disp">Brawl!</div><div class="ts" id="ot">The squads fight on their own.</div></div><button class="ghost" id="spd" aria-label="Battle speed">${speed}× speed</button></div>
  <div class="meter p"><span>${S.mode==='hot'?'Blue':'You'}</span><div class="tr"><i id="mp"></i></div><span id="np"></span></div><div class="meter e"><span>${S.mode==='hot'?'Red':S.endless?'Horde':'Rival'}</span><div class="tr"><i id="me"></i></div><span id="ne"></span></div>`);
  $('#spd').addEventListener('click',e=>{speed=speed===1?2:speed===2?3:1;e.target.textContent=speed+'× speed';sfx.tap()});
@@ -2108,14 +2214,14 @@ function endRun(){const E=S.end,n=E.cleared,e=$('#end'),nb=!!E.nb&&n>0;e.classLi
 function startEndless(){start('ai',0,false,true)}
 
 /* ---------- sheets / end ---------- */
-function heroSheet(id,star,side,lv=1){const h=H[id],sm=PM[star]*LM[lv]*(h.mon&&S&&S.endless?S.end.mul:1);sfx.tap();
- $('#heroBody').innerHTML=`<div class="hero-top" style="--c:${h.color}"><div class="show"><div>${P(id,1)}</div></div><div><div class="tt disp">${h.name} <span>${star>1?'×'+CNT[star]:''}${lv>1?' '+'★'.repeat(lv):''}</span></div><div class="ts">${h.role}, ${h.range==='melee'?'front row':'back row'}<br>${side==='e'?esc(S.names.e):S.names.p==='You'?'Your squad':esc(S.names.p)}</div></div></div>
+function heroSheet(id,star,side,lv=1){const h=H[id],cl=uLv(side,id),sm=PM[star]*LM[lv]*(h.mon&&S&&S.endless?S.end.mul:metaMul(side,id));sfx.tap();
+ $('#heroBody').innerHTML=`<div class="hero-top" style="--c:${hcol(id,cl)}"><div class="show${tcl(cl)}"><div>${P(id,1,cl)}</div>${FL}</div><div><div class="tt disp">${h.name} <span>${star>1?'×'+CNT[star]:''}${lv>1?' '+'★'.repeat(lv):''}</span></div><div class="ts">${h.role}, ${h.range==='melee'?'front row':'back row'}<br>${side==='e'?esc(S.names.e):S.names.p==='You'?'Your squad':esc(S.names.p)}${cl>1?', card level '+cl:''}</div></div></div>
  <div class="kv"><div><b>${Math.round(h.hp*sm)}</b>HP</div><div><b>${Math.round(h.atk*sm)}</b>Attack</div><div><b>${h.spd}</b>Hits a second</div></div>
  <div class="ts" style="margin:0 2px 12px">${h.base}${h.passive?' '+h.passive:''}</div>
  ${h.mon?'':`<div class="skbox"><b>${h.skill}</b>, wakes with <b>${CB[h.aff].n}</b><br>${h.sdesc}</div>`}<button class="btn mt" data-close>Close</button>`;$('#heroSheet').classList.remove('hide')}
 function showEnd(win){const e=$('#end');e.classList.toggle('won',!!win);$('#endT').textContent=S.mode==='hot'?S.names[win?'p':'e']+' wins!':win?'Victory!':'Defeat';$('#endT').className='endt disp '+(win?'win':'lose');
  $('#endS').textContent=S.mode==='hot'?`${S.names[win?'e':'p']} is out of hearts.`:S.mode==='online'||S.mode==='code'?(win?'You beat your friend.':'Your friend won this match.'):win?`You beat ${S.names.e}.`:`${S.names.e} won this match.`;
- $('#endSquad').innerHTML=S.sq[S.mode==='hot'&&!win?'e':'p'].map(m=>`<span class="${win||S.mode==='hot'?'win':'sad'}"${win||S.mode==='hot'?` data-h="${m.id}"`:''} style="--dl:-${(Math.random()*.5).toFixed(2)}s">${P(m.id,1)}</span>`).join('');cheerIn($('#endSquad'));if(win||S.mode==='hot')setTimeout(()=>FX.confetti(120),250);
+ $('#endSquad').innerHTML=S.sq[S.mode==='hot'&&!win?'e':'p'].map(m=>`<span class="${win||S.mode==='hot'?'win':'sad'}"${win||S.mode==='hot'?` data-h="${m.id}"`:''} style="--dl:-${(Math.random()*.5).toFixed(2)}s">${P(m.id,1,uLv(S.mode==='hot'&&!win?'e':'p',m.id))}</span>`).join('');cheerIn($('#endSquad'));if(win||S.mode==='hot')setTimeout(()=>FX.confetti(120),250);
  $('#endStats').innerHTML=`<div><b>${S.round}</b>Rounds</div><div><b>${S.st.won}</b>${S.mode==='hot'?'P1 won':'Won'}</div><div><b>${S.st.best||'–'}</b>Best roll</div>`;
  let rwd='',rkr=null,mst=[];if(!S.paid){S.paid=true;qAdd('play');if(S.mode==='ai')mst=masteryGain(win);if(S.ranked){qAdd('rk');rkr=rkResult(win);SV.bestLg=Math.max(SV.bestLg|0,rkr.i1.lg);const g=win?45+(rkr.fair?10:0):15,xp=win?45:20;SV.gold+=g;SV.pass.xp+=xp;SV.games++;if(win){SV.wins++;qAdd('win')}save();
   rwd=`<div class="rkres">${badge(rkr.to,'lg')}<div class="rkm"><div class="rkd disp ${rkr.d>=0?'up':'dn'}">${rkr.d>=0?'+':''}${rkr.d}</div><div class="rkn"><b id="rkN">${rkr.i0.name}</b><span id="rkR">${rkr.from}</span></div><div class="pbar"><i id="rkB" style="width:${rkPct(rkr.from)}%"></i></div></div></div><div class="chips">${rkr.parts.map(([t,v])=>`<span>${t}${v?` <b class="${v>0?'':'neg'}">${v>0?'+':''}${v}</b>`:''}</span>`).join('')}</div>${rkr.move?`<div class="pill promo ${rkr.move>0?'up':'dn'}">${rkr.move>0?'Promoted to':'Dropped to'} ${rkr.i1.name}</div>`:''}<div class="rwl">${ICO.gold}<b>+${g}</b>${ICO.xp}<b>+${xp}</b></div>`;if(win){const g0=S;setTimeout(()=>S===g0&&openChest('small','Victory chest'),2600)}}else if(S.mode==='ai'){const dt=win?30:-Math.min(SV.tr,12),g=win?50:15,xp=win?40:20,a0=arenaIdx();SV.tr+=dt;SV.trpk=Math.max(SV.trpk|0,SV.tr);SV.gold+=g;SV.pass.xp+=xp;SV.games++;if(win){SV.wins++;qAdd('win')}save();
@@ -2154,7 +2260,7 @@ function tableRows(frac=seasonFrac(),sid=SV.rk.s,mine=SV.rk.r){const rnd=mulberr
  for(let i=0;i<99;i++){const c=rnd(),ni=(o0+i*37)%400,top=RK0+1380*Math.pow(1-i/98,1.7),pace=.3+.7*Math.min(1,frac*(.8+c*.5)),wob=(mulberry(sid*31+i*977+day)()-.5)*44;out.push({n:TN1[ni%20]+' '+TN2[Math.floor(ni/20)],r:Math.max(RK0,Math.round(RK0+(top-RK0)*pace+wob))})}
  out.push({n:'You',r:mine,me:1});out.sort((x,y)=>y.r-x.r||(x.me?-1:y.me?1:0));out.forEach((x,i)=>x.pl=i+1);return out}
 function mkRival(){const k=SV.rk,want=k.r+Math.round((Math.random()+Math.random()-1)*100+10+Math.min(40,Math.max(0,k.st)*12)),near=tableRows().filter(x=>!x.me).sort((a,b)=>Math.abs(a.r-want)-Math.abs(b.r-want)).slice(0,5),pick=near[Math.floor(Math.random()*near.length)],rr=Math.max(RK0-60,Math.min(k.r+160,Math.max(k.r-140,pick.r)));
- return{n:pick.n,rr,lv:Math.max(1,Math.min(5,1+Math.floor((rr-RK0)/260)))}}
+ return{n:pick.n,rr,lv:botLvFor(1+Math.floor((rr-RK0)/200),[2,1,1,0,0,-1,-1][rkInfo(rr).lg])}}
 function rkResult(win){const k=SV.rk,R=k.r,Rr=S.rk.rr,i0=rkInfo(R),E=1/(1+Math.pow(10,(Rr-R)/400)),K=k.n<8?32:24,parts=[];let d,fair=false;
  if(win){d=Math.max(6,Math.round(K*(1-E)));parts.push(['Win',d]);const gap=Rr-R;if(gap>=60){parts.push(['Underdog',5]);d+=5;fair=true}else if(gap>=0){parts.push(['Fair fight',2]);d+=2;fair=true}k.st=k.st>0?k.st+1:1;if(k.st>=3){const sb=Math.min(6,2*(k.st-2));parts.push([k.st+' wins in a row',sb]);d+=sb}k.w++}
  else{const lm=[.5,.75,1,1,1,1,1][i0.lg];d=-Math.max(3,Math.round(K*E*lm));parts.push(['Loss',d]);if(lm<1)parts.push([LG[i0.lg].n+' cushion',0]);k.st=k.st<0?k.st-1:-1;k.l++}
@@ -2178,7 +2284,12 @@ function rollWeek(){if(SV.wk.id!==weekId()){SV.wk=freshWk();save()}}
 const titles=()=>['Newcomer',...LG.slice(1,(SV.bestLg|0)+1).map(L=>L.n+' League'),...Object.keys(SV.heroes).map(id=>mTitle(id,mLv(SV.heroes[id].m|0))).filter(Boolean)];
 const myName=()=>SV.name&&SV.name!=='You'?SV.name:'You';
 const avatar=(cls='')=>`<span class="pfa ${cls}" style="--bc:${LG[SV.bestLg|0].c}">${SV.av&&SV.heroes[SV.av]?`<span style="--c:${H[SV.av].color}">${P(SV.av)}</span>`:`<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="#fff1d0" stroke="#24121c" stroke-width="1.6"/><circle cx="8" cy="8" r="1.9" fill="#3a1320"/><circle cx="16" cy="16" r="1.9" fill="#3a1320"/><circle cx="12" cy="12" r="1.9" fill="#3a1320"/></svg>`}</span>`;
-const MODES=['battle','ranked','endless'],SKEY='rollcall.save.v1',START=['knight','archer','bomber','cleric','assassin','deuce'],NEED=[0,2,4,8,14,0],COST=[0,60,150,350,700,0];
+const MODES=['battle','ranked','endless'],SKEY='rollcall.save.v1',START=['knight','archer','bomber','cleric','assassin','deuce'],MAXL=10,NEED=[0,2,4,8,14,22,32,44,58,74,0],COST=[0,60,150,350,700,1200,1900,2800,4000,5500,0];
+/* card finish: level 5 foils the art, level 10 is holographic with a second colour scheme and extra trim */
+const myLv=id=>SV&&SV.heroes[id]?SV.heroes[id].l|0:1,uLv=(side,id)=>!S||S.mode!=='ai'||!H[id]||H[id].mon?1:side==='p'?myLv(id):S.endless?1:S.botLv,tcl=l=>l>=10?' holo':l>=5?' foil':'',FL='<i class="fl"></i><i class="fs"></i>',hcol=(id,l)=>l>=10&&ALT[id]?ALT[id][0]:H[id].color;
+const deckLv=()=>{const d=SV.deck.filter(id=>SV.heroes[id]);return d.length?d.reduce((n,id)=>n+SV.heroes[id].l,0)/d.length:1};
+/* rival hero level: a floor from how far you have climbed, and never more than `gap` levels behind your own deck */
+const botLvFor=(base,gap)=>Math.max(1,Math.min(MAXL,Math.max(base,Math.round(deckLv())-gap)));
 const ARENAS=[{n:'Mushroom Glade',t:0,un:['berserker','frost','fife'],bots:['Baron Vex','Old Marta','Pip the Fence']},{n:'Castle Courtyard',t:120,un:['gambler','lancer','trey'],bots:['Dame Corvina','Rusty Hal','The Twins']},{n:'Desert Bazaar',t:320,un:['hexer','pyro','jinx','morrigan'],bots:['Lady Sterling','Quickhand Jo','Brother Ash']},{n:'Frozen Pond',t:600,un:['golem','sexton'],bots:['The Vault Keeper','Queen of Sixes','Midas Finch']},{n:'Lava Forge',t:950,un:[],bots:['Smelter Brann','Cinder Kate','The Iron Duke']}];
 const SKINS={ivory:{n:'Ivory',c:['#fffbf1','#f0dcb6','#d2b483','#6a2638','#1d070c'],p:0},obsidian:{n:'Obsidian',c:['#565266','#1c1a26','#0b0a12','#ffffff','#b9c6e6'],p:150},jade:{n:'Jade',c:['#d6fbe3','#63c592','#2f8f5e','#124a2c','#062414'],p:150},ruby:{n:'Ruby',c:['#ffb0b9','#d02c44','#8a1024','#ffffff','#ffd9de'],p:300},gold:{n:'Gold',c:['#fff4bf','#f2b13b','#a8641c','#5a2a06','#2a1202'],p:-1}};
 const QUESTS=[{id:'play',g:3,l:'Play 3 matches',r:{t:'gold',n:60}},{id:'win',g:2,l:'Win 2 battles',r:{t:'xp',n:60}},{id:'wake',g:3,l:'Wake 3 hero skills',r:{t:'gems',n:5}}];
@@ -2188,7 +2299,7 @@ const GEMS=[[80,'$0.99'],[500,'$4.99'],[1200,'$9.99']];
 let SV=null,TAB='home';
 const today=()=>{const d=new Date();return d.getFullYear()*1e4+(d.getMonth()+1)*100+d.getDate()};
 function fresh(){return{v:1,tr:0,gold:150,gems:30,heroes:Object.fromEntries(START.map(id=>[id,{l:1,c:0}])),deck:START.slice(),skin:'ivory',skins:['ivory'],pass:{xp:0,prem:false,f:[],p:[]},day:0,daily:false,ads:0,q:{},qc:[],deals:[],games:0,wins:0,rk:freshRk(),trpk:0,trc:[],wk:freshWk(),name:'You',title:'Newcomer',av:null,bestLg:0,end:freshEnd(),mode:'battle'}}
-function load(){try{const r=JSON.parse(localStorage.getItem(SKEY));SV=r&&r.v===1&&r.heroes&&Array.isArray(r.deck)?Object.assign(fresh(),r):fresh()}catch(e){SV=fresh()}START.forEach(id=>{if(!SV.heroes[id])SV.heroes[id]={l:1,c:0}});SV.rk=Object.assign(freshRk(),SV.rk&&typeof SV.rk==='object'?SV.rk:{});SV.rk.r=Math.max(RK0,SV.rk.r|0);if(!Array.isArray(SV.rk.got))SV.rk.got=[];rollSeason();if(!Array.isArray(SV.trc))SV.trc=[];SV.trpk=Math.max(SV.trpk|0,SV.tr|0);SV.wk=Object.assign(freshWk(),SV.wk&&typeof SV.wk==='object'?SV.wk:{});['qc','got'].forEach(k=>{if(!Array.isArray(SV.wk[k]))SV.wk[k]=[]});if(!SV.wk.q||typeof SV.wk.q!=='object')SV.wk.q={};rollWeek();SV.end=Object.assign(freshEnd(),SV.end&&typeof SV.end==='object'?SV.end:{});if(!Array.isArray(SV.end.ms))SV.end.ms=[];SV.end.best|=0;if(!MODES.includes(SV.mode))SV.mode='battle';SV.name=String(SV.name||'You').slice(0,12)||'You';SV.bestLg=Math.max(SV.bestLg|0,rkInfo(SV.rk.pk).lg);if(!titles().includes(SV.title))SV.title='Newcomer';if(SV.av&&!SV.heroes[SV.av])SV.av=null;SV.deck=SV.deck.filter(id=>H[id]&&SV.heroes[id]).slice(0,6);Object.keys(SV.heroes).forEach(id=>{if(SV.deck.length<6&&H[id]&&!SV.deck.includes(id))SV.deck.push(id)});rollDay()}
+function load(){try{const r=JSON.parse(localStorage.getItem(SKEY));SV=r&&r.v===1&&r.heroes&&Array.isArray(r.deck)?Object.assign(fresh(),r):fresh()}catch(e){SV=fresh()}START.forEach(id=>{if(!SV.heroes[id])SV.heroes[id]={l:1,c:0}});Object.values(SV.heroes).forEach(o=>{o.l=Math.max(1,Math.min(MAXL,o.l|0));o.c=Math.max(0,o.c|0)});SV.rk=Object.assign(freshRk(),SV.rk&&typeof SV.rk==='object'?SV.rk:{});SV.rk.r=Math.max(RK0,SV.rk.r|0);if(!Array.isArray(SV.rk.got))SV.rk.got=[];rollSeason();if(!Array.isArray(SV.trc))SV.trc=[];SV.trpk=Math.max(SV.trpk|0,SV.tr|0);SV.wk=Object.assign(freshWk(),SV.wk&&typeof SV.wk==='object'?SV.wk:{});['qc','got'].forEach(k=>{if(!Array.isArray(SV.wk[k]))SV.wk[k]=[]});if(!SV.wk.q||typeof SV.wk.q!=='object')SV.wk.q={};rollWeek();SV.end=Object.assign(freshEnd(),SV.end&&typeof SV.end==='object'?SV.end:{});if(!Array.isArray(SV.end.ms))SV.end.ms=[];SV.end.best|=0;if(!MODES.includes(SV.mode))SV.mode='battle';SV.name=String(SV.name||'You').slice(0,12)||'You';SV.bestLg=Math.max(SV.bestLg|0,rkInfo(SV.rk.pk).lg);if(!titles().includes(SV.title))SV.title='Newcomer';if(SV.av&&!SV.heroes[SV.av])SV.av=null;SV.deck=SV.deck.filter(id=>H[id]&&SV.heroes[id]).slice(0,6);Object.keys(SV.heroes).forEach(id=>{if(SV.deck.length<6&&H[id]&&!SV.deck.includes(id))SV.deck.push(id)});rollDay()}
 function save(){try{localStorage.setItem(SKEY,JSON.stringify(SV))}catch(e){}}
 function rollDay(){const t=today();if(SV.day!==t){SV.day=t;SV.daily=false;SV.ads=0;SV.q={};SV.qc=[];SV.deals=[];save()}}
 const arenaIdx=()=>{let i=0;ARENAS.forEach((a,k)=>{if(SV.tr>=a.t)i=k});return i};
@@ -2205,11 +2316,11 @@ const skinDie=id=>{const c=(SKINS[id]||SKINS.ivory).c;return`<div class="die" st
 const rwHTML=r=>r.t==='gold'?`${ICO.gold}<span><b>+${r.n}</b> gold</span>`:r.t==='gems'?`${ICO.gem}<span><b>+${r.n}</b> gems</span>`:r.t==='cards'?`<span class="mini-p" style="background:${H[r.id].color}">${P(r.id)}</span><span><b>${r.isNew?'New hero: ':''}${H[r.id].name}</b>${r.isNew?'':' · '+r.n+' card'+(r.n>1?'s':'')}</span>`:r.t==='skin'?`<span><b>${SKINS[r.id].n} dice</b> skin</span>`:`<span><b>+${r.n}</b> pass XP</span>`;
 const rwShort=r=>r.t==='gold'?`${ICO.gold}${r.n}`:r.t==='gems'?`${ICO.gem}${r.n}`:r.t==='skin'?SKINS[r.id].n+' dice':r.big?'Big chest':'Chest';
 function pkCard(r,i){const d=`animation-delay:${i*180}ms`;if(r.t==='gold')return`<div class="pk-card" style="${d};--c:#f2b84b"><div class="art">${ICO.gold}</div><b class="disp">+${r.n}</b><small>Gold</small></div>`;if(r.t==='gems')return`<div class="pk-card" style="${d};--c:#39c8e0"><div class="art">${ICO.gem}</div><b class="disp">+${r.n}</b><small>Gems</small></div>`;
- const o=SV.heroes[r.id],need=NEED[o.l];return`<div class="pk-card${r.isNew?' new':''}" style="${d};--c:${H[r.id].color}"><div class="art"><div>${P(r.id,1)}</div></div><b class="disp">${r.isNew?'New!':'+'+r.n}</b><small>${H[r.id].name}</small><div class="pbar${need&&o.c>=need?' rdy':''}"><i style="width:${need?Math.min(100,o.c/need*100):100}%"></i></div></div>`}
+ const o=SV.heroes[r.id],need=NEED[o.l];return`<div class="pk-card${r.isNew?' new':''}${tcl(o.l)}" style="${d};--c:${hcol(r.id,o.l)}"><div class="art"><div>${P(r.id,1,o.l)}</div>${FL}</div><b class="disp">${r.isNew?'New!':'+'+r.n}</b><small>${H[r.id].name}</small><div class="pbar${need&&o.c>=need?' rdy':''}"><i style="width:${need?Math.min(100,o.c/need*100):100}%"></i></div></div>`}
 function openChest(kind,title){const big=kind==='big',rw=rollChest(big);rw.forEach(grant);save();const pk=$('#pack');pk.className='ov '+(big?'gold':'silver');$('#pkT').textContent=title;$('#pkC').innerHTML='';$('#pkH').textContent='Tap the chest';$('#pkOk').classList.add('nx');
  const b=$('#pkB');b.className='pack';b.onclick=()=>{if(b.classList.contains('open'))return;ac();sfx.thud();sfx.zap();vib(30);b.classList.add('open');pk.classList.add('opened');$('#pkH').textContent='';const[x,y]=ctr(b);FX.flash(x,y,160,'#ffe6a3',.5);FX.spray(x,y,{n:26,col:['#ffd84a','#fff6c8','#5ff0ff'],sh:'star',dir:-Math.PI/2,arc:2,sp:[160,480],life:[.6,1.1],sz:[4,8],g:420,spin:10,add:1});
   setTimeout(()=>{sfx.win();b.classList.add('away');$('#pkC').innerHTML=rw.map(pkCard).join('');rw.forEach((r,i)=>setTimeout(()=>sfx.card(),i*180));setTimeout(()=>$('#pkOk').classList.remove('nx'),rw.length*180+350);hub()},650)}}
-function levelUp(id,l){const el=$('#lvl');el.innerHTML=`<div class="rays"></div><div class="lv-spr win" data-h="${id}">${P(id,1)}</div><div class="lv-plate"><b class="disp">${H[id].name} is level ${l}</b><small>+10% HP and attack in Battle and Ranked</small></div><div class="ts">Tap to continue</div>`;el.classList.remove('hide');cheerIn(el);sfx.win();vib([20,40,20]);FX.confetti(100)}
+function levelUp(id,l){const el=$('#lvl'),fin=l===10?'Holographic card unlocked':l===5?'Foil card unlocked':'';el.className='ov'+(fin?(l===10?' fin holo':' fin foil'):'');el.innerHTML=`<div class="rays"></div>${fin?`<div class="lv-card${tcl(l)}" style="--c:${hcol(id,l)}"><div class="lv-spr win" data-h="${id}">${P(id,1,l)}</div>${FL}</div>`:`<div class="lv-spr win" data-h="${id}">${P(id,1,l)}</div>`}<div class="lv-plate"><b class="disp">${H[id].name} is level ${l}</b>${fin?`<em>${fin}</em>`:''}<small>${l===10?'New colours, cape and gold trim. ':''}+10% HP and attack in Battle and Ranked</small></div><div class="ts">Tap to continue</div>`;el.classList.remove('hide');cheerIn(el);sfx.win();vib([20,40,20]);FX.confetti(fin?180:100);if(fin){const[x,y]=ctr(el.querySelector('.lv-spr'));FX.z=1;FX.flash(x,y,200,l===10?'#c98bff':'#ffe6a3',.6);FX.ring(x,y,{r1:190,col:l===10?'#5ff0ff':'#ffe6a3',w:8,life:.7});FX.spray(x,y,{n:l===10?46:26,col:l===10?['#ff5fa2','#ffd84a','#5ff0ff','#c98bff','#fff']:['#ffd84a','#fff6c8','#fff'],sh:'star',sp:[120,460],life:[.7,1.3],sz:[4,9],spin:10,g:220,add:1})}}
 function adSim(cb){$('#chestBody').innerHTML=`<div class="tt disp">Ad break</div><div class="adph">A rewarded video would play here<b id="adN">3</b></div><div class="ts">Placeholder: no ad network is connected in this demo.</div>`;$('#chest').classList.remove('hide');let n=3;const iv=setInterval(()=>{n--;const e=$('#adN');if(e)e.textContent=n;if(n<=0){clearInterval(iv);$('#chest').classList.add('hide');cb()}},800)}
 function applySkin(){const c=(SKINS[SV.skin]||SKINS.ivory).c,st=$('#app').style;['--d1','--d2','--d3','--p1','--p2'].forEach((k,i)=>st.setProperty(k,c[i]))}
 function dealsToday(){const r=mulberry(SV.day),own=Object.keys(SV.heroes);const b0=Math.floor(r()*own.length);return[0,1,2].map(i=>{const id=own[(b0+i*2+1)%own.length],n=3+Math.floor(r()*4);return{i,id,n,price:n*18}})}
@@ -2217,7 +2328,7 @@ function hub(tab){if(tab)TAB=tab;$('#title').dataset.t=TAB;rollDay();rollSeason(
  $('#curs').innerHTML=`<button class="pfb" data-act="profile" aria-label="Your profile">${avatar()}<span><b>${esc(myName())}</b><i>${esc(SV.title)}</i></span></button><span class="cur" aria-label="Trophies">${ICO.tr}${SV.tr}</span><span class="cur" aria-label="Gold">${ICO.gold}${SV.gold}</span><span class="cur" aria-label="Gems">${ICO.gem}${SV.gems}</span>`;
  $$('.tab').forEach(t=>t.classList.toggle('nx',t.id!=='tab-'+TAB));$$('.hb-nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===TAB));
  const row=(ic,t,sub,act,label,dis,go)=>`<div class="row2">${ic?`<div class="ic">${ic}</div>`:''}<div class="rl2"><b>${t}</b><span>${sub}</span></div><button class="ghost${go&&!dis?' go':''}" data-act="${act}" ${dis?'disabled':''}>${label}</button></div>`;
- if(TAB==='home'){$('#arenaBox').innerHTML=`<button class="stage" data-tab="heroes" aria-label="Your deck. Open heroes"><div class="felt"></div><div class="an disp">${A.n}</div><div class="at">Edit deck</div><div class="line bk">${SV.deck.slice(3).map((id,i)=>`<span style="--dl:-${((i+3)*.37).toFixed(2)}s">${P(id,1)}</span>`).join('')}</div><div class="line fr">${SV.deck.slice(0,3).map((id,i)=>`<span style="--dl:-${(i*.37).toFixed(2)}s">${P(id,1)}</span>`).join('')}</div></button>`;
+ if(TAB==='home'){$('#arenaBox').innerHTML=`<button class="stage" data-tab="heroes" aria-label="Your deck. Open heroes"><div class="felt"></div><div class="an disp">${A.n}</div><div class="at">Edit deck</div><div class="line bk">${SV.deck.slice(3).map((id,i)=>`<span style="--dl:-${((i+3)*.37).toFixed(2)}s">${P(id,1,myLv(id))}</span>`).join('')}</div><div class="line fr">${SV.deck.slice(0,3).map((id,i)=>`<span style="--dl:-${(i*.37).toFixed(2)}s">${P(id,1,myLv(id))}</span>`).join('')}</div></button>`;
   {const rdy=TRD.findIndex(([t],i)=>SV.trpk>=t&&!SV.trc.includes(i)),md=SV.mode,sl=seasonLeft(),qr=QUESTS.some(q=>(SV.q[q.id]||0)>=q.g&&!SV.qc.includes(q.id))||WQ.some(q=>(SV.wk.q[q.id]||0)>=q.g&&!SV.wk.qc.includes(q.id))||WT.some(([p],i)=>SV.wk.pts>=p&&!SV.wk.got.includes(i));
    const sb=(id,ic,on,dis,lab)=>{const e=$(id);e.querySelector('.si').innerHTML=ic;e.classList.toggle('has',!!on);e.disabled=!!dis;if(lab)e.querySelector('.sl').textContent=lab};
    sb('#sbDaily',ICO.chest,!SV.daily,SV.daily,SV.daily?'Opened':'Daily');sb('#sbQ',ICO.seal,qr);
@@ -2243,7 +2354,7 @@ function hub(tab){if(tab)TAB=tab;$('#title').dataset.t=TAB;rollDay();rollSeason(
   <div class="h3">Season table</div><div class="ttab">${tb}</div>
   <div class="ts" style="margin:10px 2px 0">This version has no ranked server yet, so the other 99 names are house rivals whose ratings rise through the season.</div>`}
  if(TAB==='heroes')$('#tab-heroes').innerHTML=`<div class="h3">Your deck, ${SV.deck.length} of 6</div><div class="ts">Draft offers in battle come from these six heroes. Tap a hero to upgrade it or change the deck.</div><div class="hgrid">${[...IDS].sort((x,y)=>(SV.deck.includes(y)?2:SV.heroes[y]?1:0)-(SV.deck.includes(x)?2:SV.heroes[x]?1:0)).map(id=>{const h=H[id],o=SV.heroes[id],ai=heroArena(id);if(!o)return`<button class="hc lock still" data-act="hero:${id}" style="--c:${h.color}" aria-label="${h.name}, locked"><div class="lk">${ICO.lock}</div><div class="art"><div class="cp">${P(id,1)}</div></div><div class="cn disp">${h.name}</div><div class="cr">${ai>a?ARENAS[ai].n:'Find in chests'}</div></button>`;
-   const inD=SV.deck.includes(id),need=NEED[o.l];return`<button class="hc${inD?' ind':' still'}" data-act="hero:${id}" style="--c:${h.color}">${inD?'<span class="tag up">In deck</span>':''}${mLv(o.m|0)?`<span class="mtag">M${mLv(o.m|0)}</span>`:''}<div class="art"><div class="cp">${P(id,1)}</div></div><div class="cn disp">${h.name}</div><div class="cr">Level ${o.l}${need?', '+o.c+'/'+need:', max'}</div><div class="pbar${need&&o.c>=need?' rdy':''}"><i style="width:${need?Math.min(100,o.c/need*100):100}%"></i></div></button>`}).join('')}</div>`;
+   const inD=SV.deck.includes(id),need=NEED[o.l];return`<button class="hc${inD?' ind':' still'}${tcl(o.l)}" data-act="hero:${id}" style="--c:${hcol(id,o.l)}">${inD?'<span class="tag up">In deck</span>':''}${mLv(o.m|0)?`<span class="mtag">M${mLv(o.m|0)}</span>`:''}<div class="art"><div class="cp">${P(id,1,o.l)}</div>${FL}</div><div class="cn disp">${h.name}</div><div class="cr">${o.l>=10?'Holo · ':o.l>=5?'Foil · ':''}Level ${o.l}${need?', '+o.c+'/'+need:', max'}</div><div class="pbar${need&&o.c>=need?' rdy':''}"><i style="width:${need?Math.min(100,o.c/need*100):100}%"></i></div></button>`}).join('')}</div>`;
  if(TAB==='shop'){
   $('#tab-shop').innerHTML=`<div class="h3">Shop</div><div class="ts">Nothing here charges real money. Every purchase is simulated.</div>
   <div class="h3">Free</div>${row(ICO.chest,'Ad chest','Watch a short ad. '+(3-SV.ads)+' left today','ad','Watch',SV.ads>=3,1)}
@@ -2257,7 +2368,7 @@ function hub(tab){if(tab)TAB=tab;$('#title').dataset.t=TAB;rollDay();rollSeason(
   ${SV.pass.prem?'<div class="notice">Premium track unlocked.</div>':`<div class="row2" style="margin-top:14px">${`<div class="ic">${skinDie('gold')}</div>`}<div class="rl2"><b>Unlock the premium track</b><span>Gold dice, chests and 190 gems. Simulated purchase.</span></div><button class="ghost go" data-act="prem">$4.99</button></div>`}
   <div class="prow" style="margin-top:16px"><span></span><span class="ts">Free</span><span class="ts">Premium</span></div>${PF.map((r,i)=>`<div class="prow${lv>i?' on':''}"><span class="n">${i+1}</span>${cell(r,i,'f')}${cell(PP[i],i,'p')}</div>`).join('')}`}}
 function metaSheet(id){const h=H[id],o=SV.heroes[id],l=o?o.l:1,mm=1+.1*(l-1),inD=SV.deck.includes(id),need=NEED[l],cost=COST[l];
- $('#heroBody').innerHTML=`<div class="hero-top" style="--c:${h.color}"><div class="show${o?'':' still'}"><div>${P(id,1)}</div></div><div><div class="tt disp">${h.name}</div><div class="ts">${h.role}, ${h.range==='melee'?'front row':'back row'}<br>${o?'Level '+l+(need?', '+o.c+' of '+need+' cards':', max'):'Locked'}</div></div></div>
+ $('#heroBody').innerHTML=`<div class="hero-top" style="--c:${hcol(id,l)}"><div class="show${o?'':' still'}${tcl(l)}"><div>${P(id,1,l)}</div>${FL}</div><div><div class="tt disp">${h.name}</div><div class="ts">${h.role}, ${h.range==='melee'?'front row':'back row'}<br>${o?'Level '+l+' of '+MAXL+(need?', '+o.c+' of '+need+' cards':', max'):'Locked'}${o?`<br><span class="fin">${l>=10?'Holographic card':l>=5?'Foil card. Holographic at level 10':'Foil card at level 5'}</span>`:''}</div></div></div>
  <div class="kv"><div><b>${Math.round(h.hp*mm)}</b>HP</div><div><b>${Math.round(h.atk*mm)}</b>Attack</div><div><b>${h.spd}</b>Hits a second</div></div>
  <div class="ts" style="margin:0 2px 12px">${h.base}${h.passive?' '+h.passive:''}</div>
  <div class="skbox"><b>${h.skill}</b>, wakes with <b>${CB[h.aff].n}</b><br>${h.sdesc}</div>
@@ -2284,6 +2395,29 @@ function profileSheet(){const rk=SV.rk,own=Object.keys(SV.heroes),fav=own.slice(
  $('#pfS').addEventListener('click',()=>{const v=$('#pfN').value.replace(/[<>&"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,12);SV.name=v||'You';sfx.pick();toast(v?'Name saved':'Name cleared');again()});
  $$('#heroBody [data-tl]').forEach(b=>b.addEventListener('click',()=>{SV.title=tl[+b.dataset.tl];sfx.tap();again()}));
  $$('#heroBody [data-av]').forEach(b=>b.addEventListener('click',()=>{SV.av=b.dataset.av||null;sfx.tap();again()}))}
+/* everything the player has earned and not collected yet, as hub actions. Shown when a session starts. */
+function pending(){const out=[],rk=SV.rk,pl=Math.min(10,Math.floor(SV.pass.xp/100)),nm=r=>r.t==='chest'?(r.big?'Big chest':'Chest'):r.t==='skin'?SKINS[r.id].n+' dice':r.t==='xp'?r.n+' pass XP':r.n+' '+r.t,ic=r=>r.t==='chest'?ICO.chest:r.t==='gold'?ICO.gold:r.t==='gems'?ICO.gem:r.t==='xp'?ICO.xp:r.t==='skin'?skinDie(r.id):ICO.seal,add=(a,i,t,s,b)=>out.push({a,ic:i,t,s,b});
+ if(!SV.daily)add('daily',ICO.chest,'Daily chest','Gold, cards and gems','Open');
+ if(rk.pend)add('seas',ICO.chest,`Season ${rk.pend.sn} rewards`,`You peaked at ${rk.pend.name}, place ${rk.pend.pl}`);
+ QUESTS.forEach(q=>{if((SV.q[q.id]||0)>=q.g&&!SV.qc.includes(q.id))add('q:'+q.id,ic(q.r),'Quest: '+q.l,nm(q.r)+' and 1 seal')});
+ WQ.forEach(q=>{if((SV.wk.q[q.id]||0)>=q.g&&!SV.wk.qc.includes(q.id))add('wq:'+q.id,ICO.seal,'Weekly quest: '+q.l,q.p+' seals')});
+ WT.forEach(([p,r],i)=>{if(SV.wk.pts>=p&&!SV.wk.got.includes(i))add('wkc:'+i,ic(r),`Weekly reward, ${p} seals`,nm(r))});
+ TRD.forEach(([t,r],i)=>{if(SV.trpk>=t&&!SV.trc.includes(i))add('trd:'+i,ic(r),`Trophy road, ${t} trophies`,nm(r))});
+ LG.forEach((L,i)=>{if(i&&!rk.got.includes(i)&&rkInfo(rk.pk).lg>=i)add('lgr:'+i,badge(lgFloor(i),'sm'),L.n+' league reward',nm(LGR[i]))});
+ PF.forEach((r,i)=>{if(pl>i&&!SV.pass.f.includes(i))add('pass:f:'+i,ic(r),`Luck Pass tier ${i+1}`,nm(r))});
+ if(SV.pass.prem)PP.forEach((r,i)=>{if(pl>i&&!SV.pass.p.includes(i))add('pass:p:'+i,ic(r),`Luck Pass tier ${i+1}, premium`,nm(r))});
+ return out}
+const RW={on:false,all:false,b:null};
+const rwSnap=()=>({gold:SV.gold,gems:SV.gems,xp:SV.pass.xp,cards:Object.values(SV.heroes).reduce((n,o)=>n+o.c+NEED.slice(0,o.l).reduce((a,b)=>a+b,0)+1,0)});
+function rwDone(){const b=RW.b,a=rwSnap();RW.on=RW.all=false;RW.b=null;$('#rwSheet').classList.add('hide');if(!b)return;const parts=[['gold',a.gold-b.gold],['gems',a.gems-b.gems],['cards',a.cards-b.cards],['pass XP',a.xp-b.xp]].filter(x=>x[1]>0).map(x=>`+${x[1]} ${x[0]}`);toast(parts.length?'Collected: '+parts.join(', '):'Everything collected')}
+function rwSheet(first){if(first===true){RW.b=null}const p=pending();if(!p.length){RW.b?rwDone():(RW.on=false,$('#rwSheet').classList.add('hide'));return false}RW.on=true;RW.all=false;
+ $('#rwBody').innerHTML=`<div class="tt disp">${first===true?'Welcome back':'Waiting for you'}</div><div class="ts" style="margin:4px 0 12px">${p.length} reward${p.length>1?'s are':' is'} ready to collect.</div>${p.length>1?'<button class="btn" id="rwAll" style="margin-bottom:12px">Collect everything</button>':''}${p.map(x=>`<div class="row2"><div class="ic">${x.ic}</div><div class="rl2"><b>${x.t}</b><span>${x.s}</span></div><button class="ghost go" data-act="${x.a}">${x.b||'Claim'}</button></div>`).join('')}<button class="ghost wide mt" data-close>Later</button>`;
+ $('#rwSheet').classList.remove('hide');return true}
+/* after a claim: a chest takes over the screen until Continue; anything else moves straight on */
+function rwAfter(){if(!RW.on)return;if(!$('#pack').classList.contains('hide')){$('#rwSheet').classList.add('hide');return}RW.all?rwStep():rwSheet()}
+function rwStep(){const p=pending();if(!p.length)return rwDone();const n=p.length;hubAct(p[0].a);if(pending().length>=n&&$('#pack').classList.contains('hide'))return rwDone();rwAfter()}
+$('#rwSheet').addEventListener('click',e=>{if(e.target===e.currentTarget||e.target.closest('[data-close]')){RW.on=RW.all=false;RW.b=null;return}if(e.target.closest('#rwAll')){if(!RW.b)RW.b=rwSnap();RW.all=true;rwStep();return}const b=e.target.closest('[data-act]');if(b&&!b.disabled){if(!RW.b)RW.b=rwSnap();hubAct(b.dataset.act);rwAfter()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!SV||SV.day===today()||$('#title').classList.contains('hide')||!$('#pack').classList.contains('hide'))return;hub();rwSheet(true)});
 function spend(cur,n){if(SV[cur]<n){sfx.bad();toast(cur==='gems'?'Not enough gems':'Not enough gold');return false}SV[cur]-=n;return true}
 function hubAct(act){const[k,x,y]=act.split(':');ac();
  if(k==='modes'){sfx.tap();$('#modeSheet').classList.remove('hide');return}
@@ -2295,6 +2429,7 @@ function hubAct(act){const[k,x,y]=act.split(':');ac();
  else if(k==='q'){const q=QUESTS.find(q=>q.id===x);if(q&&(SV.q[x]||0)>=q.g&&!SV.qc.includes(x)){SV.qc.push(x);grant(q.r);SV.wk.pts++;save();sfx.coin();toast('Quest reward collected, +1 seal')}}
  else if(k==='wq'){const q=WQ.find(q=>q.id===x);if(q&&(SV.wk.q[x]||0)>=q.g&&!SV.wk.qc.includes(x)){SV.wk.qc.push(x);SV.wk.pts+=q.p;save();sfx.coin();toast(`+${q.p} seals`)}}
  else if(k==='wkc'){const i=+x,w=WT[i];if(!w||SV.wk.pts<w[0]||SV.wk.got.includes(i))return;SV.wk.got.push(i);if(w[1].t==='chest'){save();openChest(w[1].big?'big':'small','Weekly chest')}else{grant(w[1]);save();sfx.coin();toast('Weekly reward claimed')}}
+ else if(k==='trd'){const i=+x,r=TRD[i]&&TRD[i][1];if(!r||SV.trc.includes(i)||SV.trpk<TRD[i][0])return;SV.trc.push(i);if(r.t==='chest'){save();openChest(r.big?'big':'small','Trophy road chest')}else{grant(r);save();sfx.coin();toast('Trophy road reward claimed')}}
  else if(k==='road'){sfx.tap();roadSheet();return}
  else if(k==='profile'){sfx.tap();profileSheet();return}
  else if(k==='hero'){sfx.tap();metaSheet(x)}
@@ -2312,7 +2447,7 @@ function hubAct(act){const[k,x,y]=act.split(':');ac();
 function startRk(){if(SV.deck.length<6){$('#end').classList.add('hide');$('#title').classList.remove('hide');hub('heroes');toast('Pick 6 heroes for your deck first');return}rollSeason();start('ai',0,true)}
 function startRanked(){if(SV.deck.length<6){$('#end').classList.add('hide');$('#title').classList.remove('hide');hub('heroes');toast('Pick 6 heroes for your deck first');return}start('ai')}
 $('#title').addEventListener('click',e=>{const t=e.target.closest('[data-tab]');if(t){sfx.tap();hub(t.dataset.tab);$('.tabs').scrollTop=0;return}const b=e.target.closest('[data-act]');if(b&&!b.disabled)hubAct(b.dataset.act)});
-$('#pkOk').addEventListener('click',()=>{sfx.tap();$('#pack').classList.add('hide')});$('#lvl').addEventListener('click',()=>{$('#lvl').classList.add('hide');setTimeout(()=>{if($('#lvl').classList.contains('hide'))$('#lvl').innerHTML=''},400)});
+$('#pkOk').addEventListener('click',()=>{sfx.tap();$('#pack').classList.add('hide');if(RW.on)RW.all?rwStep():rwSheet()});$('#lvl').addEventListener('click',()=>{$('#lvl').classList.add('hide');setTimeout(()=>{if($('#lvl').classList.contains('hide'))$('#lvl').innerHTML=''},400)});
 $('#home').addEventListener('click',()=>{sfx.tap();$('#end').classList.add('hide');$('#title').classList.remove('hide');hub('home')});
 load();
 /* ---------- boot ---------- */
@@ -2378,7 +2513,7 @@ function menuBody(){const on=S.mode==='online',st=ONL.st||'connected',over=!$('#
  $('#mRe')&&$('#mRe').addEventListener('click',()=>{sfx.tap();if(ONL.nr&&typeof ONL.nr.reconnect==='function'){ONL.nr.reconnect()}else toast('Reconnecting is not available here');menuBody()});
  $('#mSnd').addEventListener('click',()=>{$('#mute').click();menuBody()});
  $('#mLv')&&$('#mLv').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.className='btn ruby';b.textContent='Tap again to '+leave[0].toLowerCase().replace(/^(forfeit|leave|end) /,(m,v)=>v+' ');sfx.tap();return}leaveMatch()})}
-function stopMatch(){cancelAnimationFrame(raf);S.left=true;S.phase='over';$('#mSheet').classList.add('hide')}
+function stopMatch(){cancelAnimationFrame(raf);S.left=true;S.phase='over';$('#wake').classList.add('hide');$('#mSheet').classList.add('hide')}
 function leaveMatch(){sfx.tap();if(S.mode==='online'){const nr=ONL.nr;stopMatch();if(nr){nr.presence({ph:'quit',g:ONL.gNo}).catch(()=>{});setTimeout(()=>nr.leave().catch(()=>{}),600)}
   ONL.nr=null;ONL.live=false;ONL.opp=null;ONL.os=null;ONL.st='';updMB();$('#end').classList.add('hide');$('#title').classList.remove('hide');hub('home');toast('You left the room');return}
  if(S.endless){stopMatch();endRun();return}
@@ -2389,7 +2524,7 @@ $('#mbtn').addEventListener('click',()=>{ac();sfx.tap();menuBody();$('#mSheet').
 $('#mute').addEventListener('click',()=>{A.on=!A.on;const b=$('#mute');b.classList.toggle('off',!A.on);b.setAttribute('aria-pressed',A.on);b.setAttribute('aria-label',A.on?'Sound on':'Sound off');ac();sfx.tap()});
 const aro=new ResizeObserver(()=>{fit();FX.size()});aro.observe($('#arena'));
 newGame('ai');renderHUD();hub('home');
-{const sp=$('#splash'),t0=performance.now(),go=()=>{if(sp.dataset.gone)return;sp.dataset.gone=1;sp.classList.add('out');setTimeout(()=>sp.remove(),600)};Promise.all([document.fonts?document.fonts.ready.catch(()=>{}):0,new Promise(r=>document.readyState==='complete'?r():addEventListener('load',r,{once:true}))]).then(()=>setTimeout(go,Math.max(0,1400-(performance.now()-t0))));setTimeout(go,3000)}
+{const sp=$('#splash'),t0=performance.now(),go=()=>{if(sp.dataset.gone)return;sp.dataset.gone=1;sp.classList.add('out');setTimeout(()=>sp.remove(),600);setTimeout(()=>{if(!$('#title').classList.contains('hide')&&$$('.sheet:not(.hide)').length===0)rwSheet(true)},450)};Promise.all([document.fonts?document.fonts.ready.catch(()=>{}):0,new Promise(r=>document.readyState==='complete'?r():addEventListener('load',r,{once:true}))]).then(()=>setTimeout(go,Math.max(0,1400-(performance.now()-t0))));setTimeout(go,3000)}
 setScene('glade');
 tray(`<div class="th"><div><div class="tt disp">The field is set</div><div class="ts">Start a battle to deal the first cards.</div></div></div>`);
 }
