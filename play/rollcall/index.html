@@ -7,7 +7,9 @@
 <title>Roll Call</title>
 <meta name="claude:search" content="Roll Call is a mobile-first browser game that mixes hero drafting with a Yahtzee-style dice turn and auto-battles. Players draft heroes from three-card offers, roll five dice up to three times to make combos like Full House or Large Straight, infuse one hero with the result to unlock its skill, then watch both squads fight. Bright violet and green dice-table look with cream cards, gold buttons and eighteen animated cartoon heroes. An Endless mode sends waves of monsters at a squad that does not revive. A home hub adds a hero collection, deck building, chests, quests, a season pass and a shop with simulated purchases. Ranked mode adds a rating, leagues from Bronze to High Roller, and a monthly season table.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Germania+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<!-- fonts load without blocking the first paint: if Google Fonts is slow or unreachable the game still draws, in fallback fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Germania+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Germania+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet"></noscript>
 <style>
 /* Roll Call — a bright toy-box dice table.
    One world everywhere: violet panels, fresh green felt, gold buttons, cream cards. Cyan is reserved for dice magic,
@@ -1007,7 +1009,6 @@ body{background:#1f1850}
 <div class="sheet hide" id="heroSheet"><div class="bd" id="heroBody"></div></div>
 </div>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 /* Online play over PeerJS (WebRTC, free public broker). Emulates the small room API the game uses. */
 (()=>{const PRE='rollcall-v1-';
@@ -1030,7 +1031,9 @@ function mkRoom(name){return new Promise((res,rej)=>{
   peer.on('error',e=>fail(e.type==='peer-unavailable'?'No room with that code.':"Couldn't reach the game server. Check your internet."));}
  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
 })}
-window.claude={use:async n=>n==='room'&&window.Peer?{join:mkRoom}:null};
+/* PeerJS is only needed for friend matches, so it loads on first use; a slow or blocked CDN can no longer hold up the game */
+let peerLoad=null;const loadPeer=()=>peerLoad||(peerLoad=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';sc.async=true;const to=setTimeout(()=>rej(new Error('timeout')),12000);sc.onload=()=>{clearTimeout(to);res()};sc.onerror=()=>{clearTimeout(to);rej(new Error('load'))};document.head.appendChild(sc)}).catch(e=>{peerLoad=null;throw e}));
+window.claude={use:async n=>{if(n!=='room')return null;if(!window.Peer){try{await loadPeer()}catch(e){}}return window.Peer?{join:mkRoom}:null}};
 })();
 </script>
 <script>
@@ -2303,7 +2306,7 @@ $$('.sheet').forEach(s=>s.addEventListener('click',e=>{if(s.id==='onSheet')retur
 $('#mute').addEventListener('click',()=>{A.on=!A.on;const b=$('#mute');b.classList.toggle('off',!A.on);b.setAttribute('aria-pressed',A.on);b.setAttribute('aria-label',A.on?'Sound on':'Sound off');ac();sfx.tap()});
 const aro=new ResizeObserver(()=>{fit();FX.size()});aro.observe($('#arena'));
 newGame('ai');renderHUD();hub('home');
-{const sp=$('#splash'),t0=performance.now(),go=()=>{if(sp.dataset.gone)return;sp.dataset.gone=1;sp.classList.add('out');setTimeout(()=>sp.remove(),600)};Promise.all([document.fonts?document.fonts.ready.catch(()=>{}):0,new Promise(r=>document.readyState==='complete'?r():addEventListener('load',r,{once:true}))]).then(()=>setTimeout(go,Math.max(0,1400-(performance.now()-t0))));setTimeout(go,5000)}
+{const sp=$('#splash'),t0=performance.now(),go=()=>{if(sp.dataset.gone)return;sp.dataset.gone=1;sp.classList.add('out');setTimeout(()=>sp.remove(),600)};Promise.all([document.fonts?document.fonts.ready.catch(()=>{}):0,new Promise(r=>document.readyState==='complete'?r():addEventListener('load',r,{once:true}))]).then(()=>setTimeout(go,Math.max(0,1400-(performance.now()-t0))));setTimeout(go,3000)}
 setScene('glade');
 tray(`<div class="th"><div><div class="tt disp">The field is set</div><div class="ts">Start a battle to deal the first cards.</div></div></div>`);
 }
