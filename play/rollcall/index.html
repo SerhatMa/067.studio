@@ -1118,7 +1118,7 @@ const H={
  morrigan:{name:'Morrigan',role:'Reaper',color:'#55607a',cloth:'#20242c',skin:'#dfe6ee',hp:270,atk:32,spd:.85,range:'ranged',aff:'n4',skill:'Wither',base:'Her bolts hit enemies below half HP for 50% more.',sdesc:'Her bolts hit 25% harder, strip shields and block all healing on the target for 5 seconds.'},
  fife:{name:'Fife',role:'Bard',color:'#e8a13a',cloth:'#2f6b5a',hp:300,atk:20,spd:1,range:'ranged',aff:'n5',skill:'High Five',base:'His tune keeps your squad 12% quicker.',sdesc:'Battle start: your whole squad attacks 35% faster instead.'},
  sexton:{name:'Sexton',role:'Undertaker',color:'#6e6a80',cloth:'#20242c',skin:'#cfd3c4',hp:440,atk:30,spd:.8,range:'melee',aff:'n6',skill:'Last Rites',base:'A grim bruiser up front.',sdesc:'The first hero on your side to fall, Sexton included, gets back up with half its HP.'},
- gambler:{name:'Lucky Lou',role:'Gambler',color:'#c23a78',cloth:'#4a1f5c',hp:280,atk:26,spd:1,range:'ranged',aff:'yz',skill:'Jackpot',base:'20% chance to crit for double.',passive:'Gives your squad +1 roll every round.',sdesc:'Every coin crits and ricochets into all enemies.'}
+ gambler:{name:'Sir Hat',role:'Gambler',color:'#c23a78',cloth:'#4a1f5c',hp:280,atk:26,spd:1,range:'ranged',aff:'yz',skill:'Jackpot',base:'20% chance to crit for double.',passive:'Gives your squad +1 roll every round.',sdesc:'Every coin crits and ricochets into all enemies.'}
 };
 const IDS=Object.keys(H);
 const CB={n1:{n:'Ones',s:'Ones'},n2:{n:'Twos',s:'Twos'},n3:{n:'Threes',s:'Threes'},n4:{n:'Fours',s:'Fours'},n5:{n:'Fives',s:'Fives'},n6:{n:'Sixes',s:'Sixes'},'3k':{n:'Three of a Kind',s:'3 of a Kind',fx:'sum'},'4k':{n:'Four of a Kind',s:'4 of a Kind',fx:'sum'},fh:{n:'Full House',s:'Full House',fx:25},ss:{n:'Small Straight',s:'Sm. Straight',fx:30},ls:{n:'Large Straight',s:'Lg. Straight',fx:40},yz:{n:'Five of a Kind',s:'5 of a Kind',fx:50},ch:{n:'Chance',s:'Chance',fx:'sum'}};
@@ -1744,7 +1744,7 @@ function recruit(i){if(S.busy||S.phase!=='draft')return;const o=S.offer[i],r=o.t
  const g=S;setTimeout(()=>{if(S!==g)return;S.busy=false;S.await=true;pump()},520)}
 /* ---------- dice ---------- */
 function startDice(){if(S.phase==='dice')return;S.phase='dice';S.dice=[0,0,0,0,0];S.held=[0,0,0,0,0].map(()=>false);S.rollsMax=3+(hasLou('p')?1:0);S.rollsLeft=S.rollsMax;S.combo=null;if(S.mode==='online')sendState();
- banner('Roll!',hasLou('p')?'Lucky Lou: +1 roll':'Build a combo');
+ banner('Roll!',hasLou('p')?'Sir Hat: +1 roll':'Build a combo');
  tray(`${S.mode==='hot'||S.endless?'':'<div class="opp" id="opp"></div>'}<div class="th" style="margin-bottom:8px"><div>${S.mode==='hot'?`<div class="tt disp">${S.names.p}: roll</div>`:''}<div class="hint" id="hint">Roll up to ${S.rollsMax} times to build a score.</div></div></div>
  <div class="combos" id="combos"></div>
  <div class="dice" id="dice">${S.dice.map((v,i)=>`<button class="die blank" data-i="${i}" aria-label="Die ${i+1}">${dieInner(0)}</button>`).join('')}</div>
