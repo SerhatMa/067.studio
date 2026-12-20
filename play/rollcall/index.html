@@ -177,12 +177,17 @@ button:focus-visible,[role=button]:focus-visible{outline:3px solid var(--cyan);o
 @keyframes dropE{0%{transform:translateY(-190px) scale(.8,1.25);opacity:0}30%{opacity:1}100%{transform:none}}
 @keyframes land{0%{transform:scale(1.28,.7)}45%{transform:scale(.9,1.12)}100%{transform:none}}
 
-/* crowded tables: breathe on the compositor instead of re-drawing every puppet each frame */
-#arena.many .spr *{animation:none!important}
-#arena.many .chip{animation:c-idle 1.7s ease-in-out infinite;animation-delay:var(--dl,0s)}
-#arena.many .u.win .chip{animation:c-win .52s cubic-bezier(.3,0,.5,1) infinite;animation-delay:var(--dl,0s)}
-#arena.many .u.drop .chip{animation:land .34s .44s both}
-#arena.many .u.dead .chip,#arena.many .u.frz .chip{animation:none}
+/* crowded tables, and phones that cannot hold the frame rate (.lt, set by the frame watchdog): breathe on the compositor instead of re-drawing every puppet each frame */
+.lt .spr *,#arena.many .spr *{animation:none!important}
+:is(#arena.many,.lt #arena) .chip{animation:c-idle 1.7s ease-in-out infinite;animation-delay:var(--dl,0s)}
+:is(#arena.many,.lt #arena) .u.win .chip{animation:c-win .52s cubic-bezier(.3,0,.5,1) infinite;animation-delay:var(--dl,0s)}
+:is(#arena.many,.lt #arena) .u.drop .chip{animation:land .34s .44s both}
+:is(#arena.many,.lt #arena) .u.dead .chip,:is(#arena.many,.lt #arena) .u.frz .chip{animation:none}
+.lt :not(.chip)>.spr:not(.por){transform-origin:50% 91%;animation:c-idle 1.7s ease-in-out infinite;animation-delay:var(--dl,0s)}
+/* a screen nobody can see does not animate: faded-out overlays and sheets drop out of rendering, and the table rests under the home screen */
+.ov.hide{visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+.sheet.hide{visibility:hidden;transition:opacity .25s,visibility 0s .3s}
+:is(.ov,.sheet).hide *,:is(.ov,.sheet).hide *::before,:is(.ov,.sheet).hide *::after,#app:has(#title:not(.hide)) #arena *{animation-play-state:paused!important}
 @keyframes c-idle{50%{transform:scale(1.03,.96)}}
 @keyframes c-win{0%,100%{transform:translateY(0) scale(1.08,.9)}45%{transform:translateY(-16%) scale(.95,1.07)}}
 
@@ -281,8 +286,8 @@ button:focus-visible,[role=button]:focus-visible{outline:3px solid var(--cyan);o
 .ihc .he{font-size:18px;color:#a3470d}
 .ihc .hs{display:flex;align-items:center;justify-content:center;gap:3px;max-width:100%;font-size:11.5px;line-height:1.1;color:#0b6470;text-align:center}
 .ihc .hs svg{width:11px;height:11px;flex:none}.ihc .hs b{font-weight:900;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.ihc.wk{background:linear-gradient(#e3fdff,#9fe9f2)}.ihc.wk .he{color:#0b6470}
-.ihc.wk::after{content:"";position:absolute;inset:-2px;border-radius:15px;box-shadow:0 0 0 2px var(--cyan),0 0 14px #5ff0ff99;pointer-events:none;animation:glowp 1.2s ease-in-out infinite}
+.ihc.awk{background:linear-gradient(#e3fdff,#9fe9f2)}.ihc.awk .he{color:#0b6470}
+.ihc.awk::after{content:"";position:absolute;inset:-2px;border-radius:15px;box-shadow:0 0 0 2px var(--cyan),0 0 14px #5ff0ff99;pointer-events:none;animation:glowp 1.2s ease-in-out infinite}
 /* five or six heroes: two rows of three. The boost is the same for everyone, so it stays in the line above and the card keeps what differs */
 .combos.pk.many{flex-wrap:wrap;align-content:stretch}
 .combos.many .ihc{flex:0 0 calc((100% - 12px)/3);max-width:none;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;gap:4px 8px;padding:3px 7px}
@@ -959,7 +964,7 @@ body{background:#1f1850}
 #lvl.holo .lv-plate em{color:#6a2aa8}
 #lvl.holo{background:var(--planks),radial-gradient(70% 45% at 50% 40%,#c98bff,#3a55c9 60%,#28205b)}
 /* ---- round opener: the two infused heroes, split on the diagonal ---- */
-#wake{z-index:46;display:block;padding:0;background:#120e30;transition:opacity .26s}
+#wake{z-index:46;display:block;padding:0;background:#120e30;transition:opacity .26s}#wake.hide{transition:opacity .26s,visibility 0s .26s}
 .wk{position:absolute;inset:0;overflow:hidden}
 .wk.p{--sc:#2f79d6;--gl:#5ff0ff;--hx:28%;--hy:25%;clip-path:polygon(0 0,100% 0,0 100%);animation:wkl .34s cubic-bezier(.2,1.1,.4,1) both}
 .wk.e{--sc:#c22b42;--gl:#ff8a98;--hx:72%;--hy:75%;clip-path:polygon(100% 0,100% 100%,0 100%);animation:wkr .34s cubic-bezier(.2,1.1,.4,1) both}
@@ -1500,6 +1505,12 @@ const sfx={zap:()=>{for(let i=0;i<6;i++)noise(.05,.22,3500,i*.07);tone(1800,.4,'
 const vib=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 
 /* ---------- state ---------- */
+/* frame watchdog: three two-second windows in a row under 50 fps and the puppets switch to the cheap idle (class lt on <html>). Remembered, so a slow phone starts light next time. */
+let LITE=false;
+(()=>{const set=()=>{LITE=true;document.documentElement.classList.add('lt');try{localStorage.setItem('rc_lt','1')}catch(e){}};
+ try{if(localStorage.getItem('rc_lt')==='1'){set();return}}catch(e){}
+ let t0=0,n=0,last=0,bad=0;const f=t=>{const dt=t-last;last=t;if(document.hidden||dt>250||!t0){t0=t;n=0}else if(++n&&t-t0>=2000){bad=n*1000/(t-t0)<50?bad+1:0;t0=t;n=0;if(bad>=3){set();return}}requestAnimationFrame(f)};
+ setTimeout(()=>requestAnimationFrame(f),2500)})();
 const CAP=6;let S,U=[],raf=0,last=0,uidN=1,speed=1,hs=0,CS=64;
 /* ---------- VFX: one canvas over the whole app ----------
    Purely cosmetic. Uses Math.random only, never the battle rng, so online fights stay in sync. */
@@ -1807,7 +1818,7 @@ function fxWake(id,x,y,c=CS){const up=-Math.PI/2,S_=(o)=>FX.spray(x,y,o);
 
 function anim(u,st){const h=HA[u.id],k=(h&&h[st||'atk'])||AK[st]||AK[AST[u.id]];playSet(u.pt,k,false,speed)}
 const hurtT=new WeakMap();
-function wince(t,ang,hard){const dx=Math.cos(ang),dy=Math.sin(ang),k=hard?11:6;t.chip.animate([{filter:MANY?'none':'brightness(3.2) saturate(.2)',transform:`translate(${dx*k}px,${dy*k}px) rotate(${dx>=0?9:-9}deg) scale(.88,1.1)`},{filter:'none',transform:`translate(${dx*k*.4}px,${dy*k*.4}px) rotate(${dx>=0?4:-4}deg) scale(1.05,.96)`,offset:.45},{filter:'none',transform:'none'}],{duration:(hard?300:230)/speed,easing:'ease-out'});
+function wince(t,ang,hard){const dx=Math.cos(ang),dy=Math.sin(ang),k=hard?11:6;t.chip.animate([{filter:MANY||LITE?'none':'brightness(3.2) saturate(.2)',transform:`translate(${dx*k}px,${dy*k}px) rotate(${dx>=0?9:-9}deg) scale(.88,1.1)`},{filter:'none',transform:`translate(${dx*k*.4}px,${dy*k*.4}px) rotate(${dx>=0?4:-4}deg) scale(1.05,.96)`,offset:.45},{filter:'none',transform:'none'}],{duration:(hard?300:230)/speed,easing:'ease-out'});
  t.el.classList.add('hurt');clearTimeout(hurtT.get(t));hurtT.set(t,setTimeout(()=>t.el.classList.remove('hurt'),260/speed))}
 /* ---------- draft ---------- */
 function nextRound(){if(S.endless)return nextWave();S.round++;S.showdown=S.lives.p===1&&S.lives.e===1;S.boost={p:null,e:null};S.combo=null;S.er=0;S.aiPk=[];S.myPk=[];S.opp=null;S.oppRaw=null;S.revealing=false;S.await=false;S.busy=false;S.dice=[0,0,0,0,0];S.held=[false,false,false,false,false];S.rollsLeft=0;S.rollsMax=3;
@@ -1891,7 +1902,7 @@ function diceState(){const rolled=!S.dice.includes(0);$$('#dice .die').forEach((
  else if(rolled)h.innerHTML=S.rollsLeft?(S.sq.p.some(m=>!S.used.p.has(H[m.id].aff)&&score(H[m.id].aff,S.dice))?'<b>Glowing scores</b> wake a hero skill.':'Tap dice to hold them, then roll again.'):'Out of rolls. Lock a score.';
  const box=$('#combos');box.classList.toggle('pk',!!S.combo);if(!S.combo)box.classList.remove('many');
  if(S.combo){const pc=bp(S.combo),sq=[...S.sq.p].sort((a,b)=>(H[b.id].range==='melee')-(H[a.id].range==='melee'));box.classList.toggle('many',sq.length>4);
-  box.innerHTML=sq.map((m,i)=>{const hh=H[m.id],mt=hh.aff===S.combo.code;return`<button class="ihc${mt?' wk':''}" data-u="${m.uid}" style="--c:${hh.color};--i:${i}" aria-label="Infuse ${hh.name}${mt?', wakes '+hh.skill:''}"><span class="hp"><span>${P(m.id)}</span>${CNT[m.star]>1?`<i class="hx">×${CNT[m.star]}</i>`:''}${m.lv>1?`<i class="hst">${'★'.repeat(m.lv)}</i>`:''}</span><span class="hi"><span class="hn">${hh.name}</span>${S.endless?`<span class="hb"><i style="width:${Math.round((m.hpf??1)*100)}%"></i></span>`:''}<span class="he">+${pc}%</span></span>${mt?`<span class="hs">${SPK}<b>${hh.skill}</b></span>`:''}</button>`}).join('');
+  box.innerHTML=sq.map((m,i)=>{const hh=H[m.id],mt=hh.aff===S.combo.code;return`<button class="ihc${mt?' awk':''}" data-u="${m.uid}" style="--c:${hh.color};--i:${i}" aria-label="Infuse ${hh.name}${mt?', wakes '+hh.skill:''}"><span class="hp"><span>${P(m.id)}</span>${CNT[m.star]>1?`<i class="hx">×${CNT[m.star]}</i>`:''}${m.lv>1?`<i class="hst">${'★'.repeat(m.lv)}</i>`:''}</span><span class="hi"><span class="hn">${hh.name}</span>${S.endless?`<span class="hb"><i style="width:${Math.round((m.hpf??1)*100)}%"></i></span>`:''}<span class="he">+${pc}%</span></span>${mt?`<span class="hs">${SPK}<b>${hh.skill}</b></span>`:''}</button>`}).join('');
   $$('.ihc').forEach(b=>b.addEventListener('click',()=>infuse(+b.dataset.u)));return}
  const cell=c=>{const used=c!=='ch'&&S.used.p.has(c),sc=rolled?score(c,S.dice):0,ok=rolled&&!used&&sc>0,own=S.sq.p.filter(m=>H[m.id].aff===c);
   return`<button class="cb ${c==='ch'?'wide ':''}${used?'used':ok?'ok':rolled?'no':''}${ok&&own.length?' wake':''}" data-c="${c}" aria-label="${CB[c].n}">${c==='ch'?`<span class="cn">${GLY(c)}<span class="cl">Chance</span></span>`:GLY(c)}${own.length?`<span class="ow">${own.map(m=>`<span style="--c:${H[m.id].color}">${P(m.id)}</span>`).join('')}</span>`:''}<span class="sc">${used?CHK:ok?'+'+bp({code:c,score:sc})+'%':'–'}</span></button>`};
